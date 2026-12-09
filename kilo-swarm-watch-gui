@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# GUI wrapper for kilo-swarm watch - prompts for port
+
+set -euo pipefail
+
+KILO_SWARM="/home/brgjr10/kilo-swarm/kilo-swarm"
+
+# Try to detect a running dev server
+detect_ports() {
+    local ports=()
+    for port in 4200 4321 5173 5174 5175 5176 5177 5178 5179 5180 8000 8888; do
+        if timeout 1 bash -c "cat < /dev/null > /dev/tcp/127.0.0.1/$port" 2>/dev/null; then
+            # Try to identify the framework
+            local response=$(timeout 3 curl -s "http://127.0.0.1:$port/" -H "Accept: text/html" 2>/dev/null | head -c 5000)
+            local kind="unknown"
+            if echo "$response" | grep -q "@vite/client"; then kind="Vite"
+            elif echo "$response" | grep -q "/_next/"; then kind="Next.js"
+            elif echo "$response" | grep -q "astro-dev-toolbar\|@id/astro\|data-astro-cid"; then kind="Astro"
+            elif echo "$response" | grep -q "webpack-dev-server\|__webpack_hmr\|sockjs-node"; then kind="Webpack"
+            elif echo "$response" | grep -q "livereload\|browser-sync"; then kind="LiveReload"
+            fi
+            ports+=("$port:$kind")
+        fi
+    done
+    echo "${ports[@]}"
+}
+
+# Show dialog to pick port
+pick_port() {
+    local detected=($(detect_ports))
+    
+    if [ ${#detected[@]} -eq 0 ]; then
+        # No servers detected, ask manually
+        if command -v zenity >/dev/null 2>&1; then
+            zenity --entry --title="Kilo Swarm Watch" --text="No dev servers detected.\nEnter the port your dev server runs on:" --entry-text="5173" 2>/dev/null
+        elif command -v kdialog >/dev/null 2>&1; then
+            kdialog --inputbox "No dev servers detected.\nEnter the port your dev server runs on:" "5173" 2>/dev/null
+        else
+            echo "5173"
+        fi
+        return
+    fi
+    
+    if [ ${#detected[@]} -eq 1 ]; then
+        # Only one server, use it
+        echo "${detected[0]%%:*}"
+        return
+    fi
+    
+    # Multiple servers, show menu
+    if command -v zenity >/dev/null 2>&1; then
+        local options=()
+        for item in "${detected[@]}"; do
+            port="${item%%:*}"
+            kind="${item##*:}"
+            options+=("$port" "$kind")
+        done
+        zenity --list --title="Kilo Swarm Watch" --text="Select the dev server to watch:" --column="Port" --column="Framework" "${options[@]}" --hide-header 2>/dev/null
+    elif command -v kdialog >/dev/null 2>&1; then
+        local items=()
+        for item in "${detected[@]}"; do
+            items+=("${item%%:*}" "${item##*:}")
+        done
+        kdialog --menu "Select the dev server to watch:" "${items[@]}" 2>/dev/null
+    else
+        echo "${detected[0]%%:*}"
+    fi
+}
+
+PORT=$(pick_port)
+if [ -n "$PORT" ]; then
+    exec "$KILO_SWARM" watch --url "http://localhost:$PORT"
+fi

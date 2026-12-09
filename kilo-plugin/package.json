@@ -1,0 +1,18 @@
+{
+  "name": "kilo-swarm-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.js",
+  "description": "Kilo Swarm integration plugin for Kilo",
+  "scripts": {
+    "test:detect": "node scripts/detect-dev-server.js",
+    "test:conductor": "node ../conductor/conductor.mjs",
+    "test:viewer": "node ../cli/kilo-swarm.mjs viewer"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

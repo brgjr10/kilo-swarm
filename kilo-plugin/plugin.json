@@ -1,0 +1,28 @@
+{
+  "name": "kilo-swarm",
+  "version": "0.1.0",
+  "description": "Kilo Swarm integration - visualize all Kilo agents as cursors on your live app",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "hooks": {
+    "session-start": "hooks/session-start.sh",
+    "pre-tool-use": "hooks/pre-tool-use.sh",
+    "post-tool-use": "hooks/post-tool-use.sh",
+    "subagent-start": "hooks/subagent-start.sh",
+    "subagent-stop": "hooks/subagent-stop.sh"
+  },
+  "kilo": {
+    "plugin": "server",
+    "hooks": [
+      "event",
+      "tool.execute.before",
+      "tool.execute.after",
+      "chat.message"
+    ]
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07060f" />
+  <title>Kilo Swarm Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #07060f; color: #e8ddc8; font: 14px/1.5 system-ui, sans-serif; min-height: 100vh; }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    header { padding: 16px 24px; border-bottom: 1px solid rgba(232,221,200,.16); display: flex; align-items: center; gap: 16px; }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.02em; }
+    .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8a8478; }
+    .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #7b8091; transition: background 0.3s; }
+    .status.connected .dot { background: #3ddc97; box-shadow: 0 0 0 0 rgba(61,220,151,.5); animation: pulse 2.4s ease-out infinite; }
+    .status.connecting .dot { background: #e9b44c; animation: pulse 1.1s ease-in-out infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.5); } 70%,100% { box-shadow: 0 0 0 7px rgba(61,220,151,0); } }
+    .status.replay .dot { background: #a99bff; }
+    main { flex: 1; position: relative; }
+    #viewport { width: 100%; height: 100%; border: none; background: #07060f; }
+    .toolbar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; padding: 10px 16px; background: rgba(7,6,15,.78); backdrop-filter: blur(8px); border: 1px solid rgba(232,221,200,.16); border-radius: 999px; z-index: 1000; }
+    .toolbar button { background: #e8ddc8; color: #07060f; border: none; border-radius: 999px; padding: 8px 16px; font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background 0.2s; }
+    .toolbar button:hover { background: #fff; }
+    .toolbar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .toolbar button.secondary { background: transparent; color: #e8ddc8; border: 1px solid rgba(232,221,200,.3); }
+    .toolbar button.secondary:hover { background: rgba(232,221,200,.1); }
+    .info { padding: 24px; text-align: center; color: #8a8478; }
+    .info h2 { margin: 0 0 8px; font-size: 20px; color: #e8ddc8; }
+    .info p { margin: 8px 0; max-width: 600px; margin-left: auto; margin-right: auto; }
+    .info code { background: rgba(232,221,200,.1); padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .hidden { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { .status .dot { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Kilo Swarm Viewer</h1>
+      <div class="status" id="status">
+        <span class="dot"></span>
+        <span id="statusText">Connecting…</span>
+      </div>
+    </header>
+    <main>
+      <div class="info hidden" id="info">
+        <h2>No conductor found</h2>
+        <p>Start the conductor with <code>node conductor/conductor.mjs</code> or run <code>kilo-swarm</code> from the CLI.</p>
+        <p>Then reload this page.</p>
+      </div>
+      <iframe id="viewport" class="hidden" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
+    </main>
+      <div class="toolbar hidden" id="toolbar">
+        <button id="btnReconnect" class="secondary">Reconnect</button>
+        <button id="btnOpenApp" class="secondary">Open in App</button>
+      </div>
+      <div class="toolbar hidden" id="ctrlToolbar">
+        <span id="ctrlStatus">Remote: disconnected</span>
+      </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CONDUCTOR = 'http://127.0.0.1:7778';
+      const VIEWER_WS = 'ws://127.0.0.1:7779/ctrl';
+      const statusEl = document.getElementById('status');
+      const statusText = document.getElementById('statusText');
+      const viewport = document.getElementById('viewport');
+      const info = document.getElementById('info');
+      const toolbar = document.getElementById('toolbar');
+      const btnReconnect = document.getElementById('btnReconnect');
+      const btnOpenApp = document.getElementById('btnOpenApp');
+      const ctrlToolbar = document.getElementById('ctrlToolbar');
+      const ctrlStatus = document.getElementById('ctrlStatus');
+
+      let es = null;
+      let overlayInjected = false;
+      let ctrlWs = null;
+
+      function setStatus(state, text) {
+        statusEl.className = 'status ' + state;
+        statusText.textContent = text;
+      }
+
+      function setCtrlStatus(connected, text) {
+        ctrlToolbar.classList.toggle('hidden', !connected);
+        if (ctrlStatus) ctrlStatus.textContent = text || (connected ? 'Remote: connected' : 'Remote: disconnected');
+      }
+
+      async function checkConductor() {
+        try {
+          const res = await fetch(CONDUCTOR + '/health', { signal: AbortSignal.timeout(2000) });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          return data.ok === true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function injectOverlay() {
+        if (overlayInjected) return;
+        const doc = viewport.contentDocument || viewport.contentWindow.document;
+        if (!doc || doc.readyState === 'loading') {
+          viewport.addEventListener('load', injectOverlay, { once: true });
+          return;
+        }
+        const script = doc.createElement('script');
+        script.src = CONDUCTOR + '/overlay.js';
+        script.defer = true;
+        doc.head.appendChild(script);
+        overlayInjected = true;
+      }
+
+      function connectCtrl() {
+        ctrlWs = new WebSocket(VIEWER_WS);
+        ctrlWs.onopen = () => { setCtrlStatus(true); };
+        ctrlWs.onclose = () => { setCtrlStatus(false); setTimeout(connectCtrl, 2000); };
+        ctrlWs.onerror = () => { setCtrlStatus(false); };
+        ctrlWs.onmessage = (event) => {
+          try {
+            const cmd = JSON.parse(event.data);
+            handleCtrl(cmd);
+          } catch (e) {}
+        };
+      }
+
+      function handleCtrl(cmd) {
+        switch (cmd.type) {
+          case 'navigate':
+            if (cmd.url) {
+              viewport.src = cmd.url;
+              viewport.classList.remove('hidden');
+              info.classList.add('hidden');
+              toolbar.classList.remove('hidden');
+              injectOverlay();
+            }
+            break;
+          case 'reload':
+            viewport.src = viewport.src;
+            break;
+          case 'close':
+            viewport.src = 'about:blank';
+            viewport.classList.add('hidden');
+            info.classList.remove('hidden');
+            toolbar.classList.add('hidden');
+            break;
+          case 'ping':
+            ctrlWs?.send(JSON.stringify({ type: 'pong', id: cmd.id }));
+            break;
+        }
+      }
+
+      function connect() {
+        setStatus('connecting', 'Connecting…');
+        es = new EventSource(CONDUCTOR + '/stream');
+        es.addEventListener('swarm', (msg) => {
+          try {
+            const ev = JSON.parse(msg.data);
+            if (ev.kind === 'hello') {
+              setStatus(ev.replay ? 'replay' : 'connected', ev.replay ? 'Replay mode' : 'Live');
+              viewport.classList.remove('hidden');
+              info.classList.add('hidden');
+              toolbar.classList.remove('hidden');
+              injectOverlay();
+            }
+          } catch (e) {}
+        });
+        es.onerror = () => {
+          setStatus('connecting', 'Reconnecting…');
+          setTimeout(connect, 2000);
+        };
+      }
+
+      async function init() {
+        const ok = await checkConductor();
+        if (!ok) {
+          setStatus('', 'Offline');
+          info.classList.remove('hidden');
+          toolbar.classList.remove('hidden');
+          return;
+        }
+        connect();
+        connectCtrl();
+      }
+
+      btnReconnect.addEventListener('click', () => {
+        info.classList.add('hidden');
+        init();
+      });
+
+      btnOpenApp.addEventListener('click', () => {
+        window.open(CONDUCTOR + '/health', '_blank');
+      });
+
+      init();
+    })();
+  </script>
+</body>
+</html>

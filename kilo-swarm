@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// Kilo Swarm CLI entry point
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.join(HERE, 'cli/kilo-swarm.mjs');
+
+const child = spawn(process.execPath, [CLI, ...process.argv.slice(2)], { stdio: 'inherit' });
+child.on('exit', (code) => process.exit(code || 0));
+child.on('error', (e) => { console.error(e); process.exit(1); });
