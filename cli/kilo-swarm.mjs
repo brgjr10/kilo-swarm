@@ -19,6 +19,30 @@ const CONDUCTOR = `http://127.0.0.1:${CPORT}`;
 const STATE = path.join(HOME, `proxy-${process.pid}.json`);
 const VERSION = '0.1.0';
 
+const HELP = `
+Usage: kilo-swarm <command> [options]
+
+Commands:
+  watch [--url URL] [--port N] [--no-open]   Watch a dev server and inject Kilo cursors
+  viewer [--no-open] [--port N]               Open the Swarm Viewer portal
+  doctor                                       Check requirements and show status
+  help                                        Show this help
+
+Environment variables:
+  KILO_SWARM_PORT (default 7778)    Conductor HTTP port
+  KILO_SWARM_HOME                   Data directory (default ~/.kilo-swarm)
+  KILO_SWARM=off                    Disable Swarm entirely
+  KILO_SWARM_ORIGINS                Comma-separated extra allowed origins for CORS
+  KILO_SWARM_IDLE_MIN               Minutes before idle proxy shuts down (default 5)
+  KILO_SWARM_SKIP_PORTS             Comma-separated ports to skip when auto-detecting dev server
+  KILO_SWARM_CONDUCTOR              Override conductor URL (for tests)
+  KILO_SWARM_VIEWER_WS              Override viewer WebSocket URL
+
+Exit codes:
+  0  ok
+  1  error
+  2  bad usage
+`;
 const out = (...a) => console.log(...a);
 const err = (...a) => console.error(...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,15 +78,17 @@ async function healthy(port = CPORT) {
   try { const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(800) }); return r.ok && (await r.json()).ok === true; } catch { return false; }
 }
 async function ensureConductor() {
-  if (await healthy()) return true;
-  const cond = path.join(PLUGIN, 'conductor/conductor.mjs');
+  if (await healthy()) return { ok: true };
+  const taken = await portTaken(CPORT);
+  if (taken) return { ok: false, reason: "port-taken" };
+  const cond = path.join(PLUGIN, "conductor/conductor.mjs");
   if (fs.existsSync(cond)) {
     fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
-    const log = fs.openSync(path.join(HOME, 'conductor.log'), 'a');
-    spawn(process.execPath, [cond], { detached: true, stdio: ['ignore', log, log], env: process.env }).unref();
+    const log = fs.openSync(path.join(HOME, "conductor.log"), "a");
+    spawn(process.execPath, [cond], { detached: true, stdio: ["ignore", log, log], env: process.env }).unref();
   }
-  for (let i = 0; i < 30; i++) { if (await healthy()) return true; await sleep(100); }
-  return false;
+  for (let i = 0; i < 30; i++) { if (await healthy()) return { ok: true }; await sleep(100); }
+  return { ok: false, reason: "start-failed" };
 }
 function openBrowser(url) {
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
@@ -110,7 +136,8 @@ async function findDevServer() {
 async function watch(argv) {
   if (wantsHelp(argv)) return cmdHelp('watch');
   const { o } = parse(argv, { url: 'str', port: 'int', 'no-open': 'bool' });
-  if (!(await ensureConductor())) { err((await portTaken(CPORT)) ? `port ${CPORT} is used by another program, so Kilo Swarm cannot start. Run kilo-swarm doctor for the fix.` : `could not start the conductor on port ${CPORT} (see ${path.join(HOME, 'conductor.log')}). Run kilo-swarm doctor for details.`); return 1; }
+  const conductor = await ensureConductor();
+  if (!conductor.ok) { err(conductor.reason === "port-taken" ? `port ${CPORT} is used by another program, so Kilo Swarm cannot start. Run kilo-swarm doctor for the fix.` : `could not start the conductor on port ${CPORT} (see ${path.join(HOME, "conductor.log")}). Run kilo-swarm doctor for details.`); return 1; }
   let upstream = o.url;
   if (upstream) {
     if (!/^https?:\/\//i.test(upstream)) upstream = 'http://' + upstream;
@@ -131,7 +158,7 @@ async function watch(argv) {
   out('Run Kilo agents in your project: every agent shows up as a cursor on this page. Ctrl-C to stop.');
   if (!o['no-open']) openBrowser(proxy.url.replace(/\/$/, '') + (startPath || '/'));
   await waitForExit(async () => {
-    try { fs.writeFileSync(STATE, '{}'); } catch {}
+    try { fs.unlinkSync(STATE); } catch {}
     await proxy.close();
   });
   return 0;
@@ -166,9 +193,11 @@ async function doctor() {
 async function viewer(argv) {
   if (wantsHelp(argv)) return cmdHelp('viewer');
   const { o } = parse(argv, { 'no-open': 'bool', port: 'int' });
-  if (!(await ensureConductor())) { err(`could not start the conductor on port ${CPORT}. Run kilo-swarm doctor for details.`); return 1; }
+  const conductor = await ensureConductor();
+  if (!conductor.ok) { err(conductor.reason === "port-taken" ? `port ${CPORT} is used by another program, so Kilo Swarm cannot start. Run kilo-swarm doctor for the fix.` : `could not start the conductor on port ${CPORT}. Run kilo-swarm doctor for details.`); return 1; }
   const viewerPort = o.port || 7779;
   const viewerDir = path.join(PLUGIN, 'viewer');
+  const staticServers = new Map();
   
   const server = http.createServer((req, res) => {
     let p = req.url.split('?')[0];
@@ -180,11 +209,14 @@ async function viewer(argv) {
       const ext = path.extname(file).toLowerCase();
       const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon' };
       res.writeHead(200, { 'content-type': types[ext] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      if (p === "/portal.html") {
+        buf = buf.toString().replace("{{VIEWER_WS}}", `ws://127.0.0.1:${viewerPort}/ctrl`);
+      }
       res.end(buf);
     });
   });
   
-// WebSocket for remote control
+  // WebSocket for remote control
   const wsClients = new Map();
 
   function createWsFrame(payload, opcode = 0x1) {
@@ -291,10 +323,52 @@ async function viewer(argv) {
     });
   });
   
-  function handleCtrlCmd(cmd, client) {
+  const { startStaticServer } = await import(pathToFileURL(path.join(PLUGIN, 'kilo-plugin/scripts/static-server.mjs')).href);
+  
+  async function handleCtrlCmd(cmd, client) {
     switch (cmd.type) {
       case 'navigate':
-        broadcastCtrl({ type: 'navigate', url: cmd.url });
+        if (cmd.dir) {
+          let serverInfo = staticServers.get(cmd.dir);
+          if (!serverInfo) {
+            const startPromise = (async () => {
+              try {
+                const result = await startStaticServer(cmd.dir, 8080);
+                return { url: result.url, close: result.close };
+              } catch (e) {
+                staticServers.delete(cmd.dir);
+                throw e;
+              }
+            })();
+            serverInfo = { promise: startPromise, close: null };
+            staticServers.set(cmd.dir, serverInfo);
+            try {
+              const result = await startPromise;
+              serverInfo.close = result.close;
+            } catch (e) {
+              staticServers.delete(cmd.dir);
+              throw e;
+            }
+          } else if (!serverInfo.close) {
+            try {
+              const result = await serverInfo.promise;
+              serverInfo.close = result.close;
+            } catch (e) {
+              staticServers.delete(cmd.dir);
+              throw e;
+            }
+          }
+          
+          try {
+            const { url } = await serverInfo.promise;
+            broadcastCtrl({ type: 'navigate', url });
+          } catch (e) {
+            console.error('[viewer] Failed to start static server:', e);
+            sendToClient(client, { type: 'error', message: `Failed to start static server: ${e.message}` });
+          }
+        } else if (cmd.url) {
+          broadcastCtrl({ type: 'navigate', url: cmd.url });
+        }
         break;
       case 'reload':
         broadcastCtrl({ type: 'reload' });
@@ -324,6 +398,36 @@ async function viewer(argv) {
     wsClients.forEach((c, id) => { if (!c.alive) wsClients.delete(id); });
   }
   
+  async function cleanup() {
+    console.error('[viewer] Cleaning up...');
+    for (const [dir, serverInfo] of staticServers) {
+      try {
+        if (serverInfo.close) {
+          await serverInfo.close();
+          console.error(`[viewer] Closed static server for ${dir}`);
+        } else if (serverInfo.promise) {
+          try {
+            const result = await serverInfo.promise;
+            if (result.close) await result.close();
+          } catch {}
+        }
+      } catch (e) {
+        console.error(`[viewer] Error closing static server for ${dir}:`, e);
+      }
+    }
+    staticServers.clear();
+    
+    for (const client of wsClients.values()) {
+      if (client.alive && !client.socket.destroyed) {
+        client.socket.write(createWsFrame(Buffer.alloc(0), 0x8));
+        client.socket.destroy();
+      }
+    }
+    wsClients.clear();
+    
+    await new Promise((resolve) => server.close(resolve));
+  }
+  
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(viewerPort, '127.0.0.1', resolve);
@@ -335,40 +439,49 @@ async function viewer(argv) {
   if (!o['no-open']) openBrowser(url);
   out('Press Ctrl-C to stop viewer (conductor keeps running in background).');
   
-  // Keep process alive - waitForExit only handles SIGINT/SIGTERM
+  console.error('[viewer] Server listening, waiting for signals...');
+  let stopped = false;
+  let interval;
   await new Promise((resolve) => {
-    const stop = async () => {
-      await server.close();
+    const stop = async (signal) => {
+      if (stopped) return;
+      stopped = true;
+      console.error('[viewer] Stopping...', signal ? ` (signal: ${signal})` : '');
+      if (interval) clearInterval(interval);
+      await cleanup();
       resolve();
     };
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
+    process.on('SIGINT', () => stop('SIGINT'));
+    process.on('SIGTERM', () => stop('SIGTERM'));
+    process.on('SIGHUP', () => stop('SIGHUP'));
+    process.on('unhandledRejection', (reason) => {
+      console.error('[viewer] Unhandled rejection:', reason);
+    });
+    process.on('uncaughtException', (err) => {
+      console.error('[viewer] Uncaught exception:', err);
+    });
+    interval = setInterval(() => console.error('[viewer] Still alive...'), 5000);
+    process.on('exit', () => { if (interval) clearInterval(interval); });
   });
   return 0;
 }
 
-const HELP = `Kilo Swarm ${VERSION}: every agent is a cursor on your live app.
-
-Usage: kilo-swarm <command> [options]
-
-  watch    [--url URL] [--port N] [--no-open]  Show live Kilo agents as cursors on your running dev server
-                                              (any framework). Finds the server itself, or pass --url.
-  viewer   [--no-open]                        Open the standalone viewer portal (connects to conductor)
-  doctor                                      Check Node, conductor.
-  help                                        This text.
-
-Environment: KILO_SWARM_PORT (conductor, default 7777), KILO_SWARM_HOME (default ~/.kilo-swarm), KILO_SWARM=off,
-KILO_SWARM_ORIGINS (extra page origins allowed to read the live feed, comma-separated; local pages always are).
-Exit codes: 0 ok, 1 error, 2 bad usage.`;
-
-process.on('uncaughtException', (e) => { err(`kilo-swarm: unexpected error: ${e && e.message ? e.message : e}`); process.exit(1); });
-const [cmd, ...rest] = process.argv.slice(2);
-const cmds = { watch, viewer, doctor: () => (rest.length ? usage('doctor takes no options') : doctor()), help: async () => { out(HELP); return 0; } };
-try {
-  if (!cmd || cmd === '--help' || cmd === '-h') { out(HELP); process.exit(cmd ? 0 : 2); }
-  if (!cmds[cmd]) usage(`unknown command "${cmd}"`);
-  process.exit((await cmds[cmd](rest)) ?? 0);
-} catch (e) {
-  if (e instanceof Usage) { err(`kilo-swarm: ${e.message}\nRun "kilo-swarm help" for usage.`); process.exit(2); }
-  err(`kilo-swarm: ${e && e.message ? e.message : e}`); process.exit(1);
+async function main() {
+  const argv = process.argv.slice(2);
+  if (argv.length === 0 || wantsHelp(argv)) { out(HELP.trim()); return 0; }
+  const [cmd, ...args] = argv;
+  try {
+    switch (cmd) {
+      case 'watch': return await watch(args);
+      case 'viewer': return await viewer(args);
+      case 'doctor': return await doctor(args);
+      case 'help': return args[0] ? cmdHelp(args[0]) : (out(HELP.trim()), 0);
+      default: usage(`unknown command "${cmd}"`);
+    }
+  } catch (e) {
+    if (e instanceof Usage) { err(e.message); return 2; }
+    throw e;
+  }
 }
+
+main().then((code) => process.exit(code ?? 0)).catch((e) => { err(e.stack || e); process.exit(1); });

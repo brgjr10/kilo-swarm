@@ -25,12 +25,17 @@
     .toolbar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     .toolbar button.secondary { background: transparent; color: #e8ddc8; border: 1px solid rgba(232,221,200,.3); }
     .toolbar button.secondary:hover { background: rgba(232,221,200,.1); }
+    .toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .toolbar .ws-status { display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 11px; color: #8a8478; }
+    .toolbar .ws-status .dot { width: 6px; height: 6px; border-radius: 50%; background: #7b8091; transition: background 0.3s; }
+    .toolbar .ws-status.connected .dot { background: #3ddc97; box-shadow: 0 0 0 0 rgba(61,220,151,.5); animation: pulse 2.4s ease-out infinite; }
+    .toolbar .ws-status.connecting .dot { background: #e9b44c; animation: pulse 1.1s ease-in-out infinite; }
     .info { padding: 24px; text-align: center; color: #8a8478; }
     .info h2 { margin: 0 0 8px; font-size: 20px; color: #e8ddc8; }
     .info p { margin: 8px 0; max-width: 600px; margin-left: auto; margin-right: auto; }
     .info code { background: rgba(232,221,200,.1); padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .hidden { display: none !important; }
-    @media (prefers-reduced-motion: reduce) { .status .dot { animation: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .status .dot, .ws-status .dot { animation: none !important; } }
   </style>
 </head>
 <body>
@@ -51,6 +56,14 @@
       <iframe id="viewport" class="hidden" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"></iframe>
     </main>
       <div class="toolbar hidden" id="toolbar">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="ws-status" id="wsStatus">
+            <span class="dot"></span>
+            <span>WS: Connecting…</span>
+          </span>
+          <input type="text" id="projectInput" placeholder="Project directory (e.g. /home/user/my-site)" style="flex:1; min-width:200px; background:#07060f; color:#e8ddc8; border:1px solid rgba(232,221,200,.3); border-radius:6px; padding:8px 12px; font:12px/1 ui-monospace,monospace;" />
+          <button id="btnServe" class="secondary" disabled>Serve</button>
+        </div>
         <button id="btnReconnect" class="secondary">Reconnect</button>
         <button id="btnOpenApp" class="secondary">Open in App</button>
       </div>
@@ -64,7 +77,7 @@
       'use strict';
 
       const CONDUCTOR = 'http://127.0.0.1:7778';
-      const VIEWER_WS = 'ws://127.0.0.1:7779/ctrl';
+      const VIEWER_WS = '{{VIEWER_WS}}';
       const statusEl = document.getElementById('status');
       const statusText = document.getElementById('statusText');
       const viewport = document.getElementById('viewport');
@@ -72,16 +85,26 @@
       const toolbar = document.getElementById('toolbar');
       const btnReconnect = document.getElementById('btnReconnect');
       const btnOpenApp = document.getElementById('btnOpenApp');
+      const btnServe = document.getElementById('btnServe');
+      const projectInput = document.getElementById('projectInput');
       const ctrlToolbar = document.getElementById('ctrlToolbar');
       const ctrlStatus = document.getElementById('ctrlStatus');
+      const wsStatusEl = document.getElementById('wsStatus');
+      const wsStatusText = wsStatusEl.querySelector('span:last-child');
 
       let es = null;
       let overlayInjected = false;
       let ctrlWs = null;
+      let pendingServeDir = null;
 
       function setStatus(state, text) {
         statusEl.className = 'status ' + state;
         statusText.textContent = text;
+      }
+
+      function setWsStatus(state, text) {
+        wsStatusEl.className = 'ws-status ' + state;
+        wsStatusText.textContent = text;
       }
 
       function setCtrlStatus(connected, text) {
@@ -107,6 +130,8 @@
           viewport.addEventListener('load', injectOverlay, { once: true });
           return;
         }
+        const win = viewport.contentWindow;
+        win.__KILO_SWARM__ = { conductor: CONDUCTOR };
         const script = doc.createElement('script');
         script.src = CONDUCTOR + '/overlay.js';
         script.defer = true;
@@ -116,9 +141,30 @@
 
       function connectCtrl() {
         ctrlWs = new WebSocket(VIEWER_WS);
-        ctrlWs.onopen = () => { setCtrlStatus(true); };
-        ctrlWs.onclose = () => { setCtrlStatus(false); setTimeout(connectCtrl, 2000); };
-        ctrlWs.onerror = () => { setCtrlStatus(false); };
+        ctrlWs.onopen = () => { 
+          setCtrlStatus(true);
+          setWsStatus('connected', 'WS: Connected');
+          btnServe.disabled = false;
+          // Send any pending serve request
+          if (pendingServeDir) {
+            ctrlWs.send(JSON.stringify({
+              type: 'navigate',
+              dir: pendingServeDir
+            }));
+            pendingServeDir = null;
+          }
+        };
+        ctrlWs.onclose = () => { 
+          setCtrlStatus(false); 
+          setWsStatus('', 'WS: Disconnected');
+          btnServe.disabled = true;
+          setTimeout(connectCtrl, 2000); 
+        };
+        ctrlWs.onerror = () => { 
+          setCtrlStatus(false); 
+          setWsStatus('', 'WS: Error');
+          btnServe.disabled = true;
+        };
         ctrlWs.onmessage = (event) => {
           try {
             const cmd = JSON.parse(event.data);
@@ -180,6 +226,7 @@
           setStatus('', 'Offline');
           info.classList.remove('hidden');
           toolbar.classList.remove('hidden');
+          setWsStatus('', 'WS: Offline');
           return;
         }
         connect();
@@ -193,6 +240,26 @@
 
       btnOpenApp.addEventListener('click', () => {
         window.open(CONDUCTOR + '/health', '_blank');
+      });
+
+      btnServe.addEventListener('click', () => {
+        const dir = projectInput.value.trim();
+        if (!dir) {
+          alert('Please enter a project directory');
+          return;
+        }
+        if (ctrlWs && ctrlWs.readyState === WebSocket.OPEN) {
+          ctrlWs.send(JSON.stringify({
+            type: 'navigate',
+            dir: dir
+          }));
+        } else {
+          // WebSocket not ready - store pending request and show connecting state
+          pendingServeDir = dir;
+          btnServe.disabled = true;
+          btnServe.textContent = 'Connecting…';
+          setWsStatus('connecting', 'WS: Connecting…');
+        }
       });
 
       init();

@@ -21,7 +21,7 @@ curl -s -X POST "${CONDUCTOR_URL}/api/event" \
   -d "{\"session_id\":\"${SESSION_ID}\",\"kind\":\"session.start\",\"agent\":{\"id\":\"main\",\"type\":\"main\",\"label\":\"main\"}}" >/dev/null || true
 
 # Auto-detect and navigate to dev server
-DEV_URL=$(node "$(dirname "$0")/../scripts/detect-dev-server.js" 2>/dev/null || true)
+DEV_URL=$(node "$(dirname "$0")/../scripts/detect-dev-server.js" "${PROJECT_DIR}" 2>/dev/null || true)
 if [[ -n "${DEV_URL}" ]]; then
   # Send navigate command to viewer via WebSocket
   # Using a simple approach - we'll use the emit-event script

@@ -12,13 +12,14 @@ OUTPUT="${5:-}"
 
 CONDUCTOR_URL="${KILO_SWARM_CONDUCTOR:-http://127.0.0.1:7778}"
 
-# Escape JSON strings
-TITLE_ESC=$(printf '%s' "${TITLE}" | sed 's/\\/\\\\/g; s/"/\\"/g')
-OUTPUT_ESC=$(printf '%s' "${OUTPUT}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+# Use node for proper JSON string encoding (handles newlines, tabs, unicode, control chars)
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TITLE_ESC=$("${HOOK_DIR}/json-encode.js" "${TITLE}")
+OUTPUT_ESC=$("${HOOK_DIR}/json-encode.js" "${OUTPUT}")
 
 # Send tool.post event to conductor
 curl -s -X POST "${CONDUCTOR_URL}/api/event" \
   -H 'content-type: application/json' \
-  -d "{\"session_id\":\"${SESSION_ID}\",\"kind\":\"tool.post\",\"agent\":{\"id\":\"main\",\"type\":\"main\",\"label\":\"main\"},\"extra\":{\"tool\":\"${TOOL}\",\"call_id\":\"${CALL_ID}\",\"title\":\"${TITLE_ESC}\",\"output\":\"${OUTPUT_ESC}\"}}" >/dev/null || true
+  -d "{\"session_id\":\"${SESSION_ID}\",\"kind\":\"tool.post\",\"agent\":{\"id\":\"main\",\"type\":\"main\",\"label\":\"main\"},\"extra\":{\"tool\":\"${TOOL}\",\"call_id\":\"${CALL_ID}\",\"title\":${TITLE_ESC},\"output\":${OUTPUT_ESC}}}" >/dev/null || true
 
 echo "kilo-swarm: Tool ${TOOL} (${CALL_ID}) completed - ${TITLE}"

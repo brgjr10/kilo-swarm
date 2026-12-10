@@ -463,6 +463,7 @@
 
   function reset() {
     if (es) { es.close(); es = null; }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     S = freshState();
     connState = { connected: false, connecting: false, replay: false };
     if (host) { host.remove(); host = null; }

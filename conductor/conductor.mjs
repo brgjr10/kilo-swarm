@@ -12,7 +12,7 @@ const HOME = process.env.KILO_SWARM_HOME || path.join(os.homedir(), '.kilo-swarm
 const PORT = Number(process.env.KILO_SWARM_PORT || 7778);
 const OVERLAY = path.join(HERE, '..', 'overlay', 'overlay.js');
 
-if (process.env.KILO_SWARM === 'off') process.exit(0);
+if (process.env.KILO_SWARM === 'off') process.exit(1);
 
 fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
 try { fs.chmodSync(HOME, 0o700); } catch {}
@@ -176,8 +176,7 @@ setInterval(() => { for (const r of clients) { try { r.write(': ping\n\n'); } ca
 const IDLE_MS = Number(process.env.KILO_SWARM_IDLE_MIN || 120) * 60000;
 setInterval(() => {
   if (clients.size) lastActivity = Date.now();
-  if (!fs.existsSync(OVERLAY)) { log('overlay missing: exiting'); process.exit(0); }
-  if (Date.now() - lastActivity > IDLE_MS) { log(`idle for ${IDLE_MS / 60000} min: exiting`); process.exit(0); }
+  if (Date.now() - lastActivity > IDLE_MS) { log(`idle for ${IDLE_MS / 60000} min: exiting`); process.exit(1); }
 }, 60000).unref?.();
 
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
@@ -189,7 +188,7 @@ async function main() {
     tcp.once('error', async (e) => {
       if (e.code === 'EADDRINUSE') {
         log(`port ${PORT} is held by another program; set KILO_SWARM_PORT to a free port.`);
-        process.exit(0);
+        process.exit(1);
       }
       log('tcp error', e.message); process.exit(1);
     });

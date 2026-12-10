@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="description" content="Kilo Swarm — Live cursor visualization for Kilo agents. See every agent as a cursor on your running app — multiplayer-style debugging for AI coding workflows." />
+  <meta property="og:title" content="Kilo Swarm — Live Multi-Agent Cursor Visualization" />
+  <meta property="og:description" content="See every Kilo agent as a cursor on your running app. Multiplayer-style debugging for AI coding workflows." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://brgjr10.github.io/kilo-swarm/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Kilo Swarm — Live Multi-Agent Cursor Visualization" />
+  <meta name="twitter:description" content="See every Kilo agent as a cursor on your running app. Multiplayer-style debugging for AI coding workflows." />
+  <title>Kilo Swarm — Live Multi-Agent Cursor Visualization</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" /></noscript>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg-elevated: #111118;
+      --bg-card: #15151d;
+      --fg: #f0eef7;
+      --fg-muted: #8b8896;
+      --fg-subtle: #5c5968;
+      --accent: #a88dff;
+      --accent-strong: #d4c4ff;
+      --accent-dim: #7a63c4;
+      --accent-bg: rgba(168, 141, 255, 0.12);
+      --border: #2a2933;
+      --border-strong: #3d3b4a;
+      --success: #3ddc97;
+      --success-bg: rgba(61, 220, 151, 0.12);
+      --warning: #e9b44c;
+      --warning-bg: rgba(233, 180, 76, 0.12);
+      --error: #ff6b6b;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.3), 0 1px 4px rgba(0,0,0,0.2);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.25);
+      --shadow-lg: 0 12px 40px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.3);
+      --shadow-xl: 0 24px 64px rgba(0,0,0,0.5), 0 8px 24px rgba(0,0,0,0.35);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-xl: 24px;
+      --transition-fast: 120ms ease;
+      --transition: 200ms ease;
+      --transition-slow: 350ms ease;
+      --container: 1120px;
+      --header-h: 72px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #fafafa;
+        --bg-elevated: #ffffff;
+        --bg-card: #f5f5f7;
+        --fg: #1a1a2e;
+        --fg-muted: #6b6978;
+        --fg-subtle: #9a98a8;
+        --accent: #6b4fe8;
+        --accent-strong: #4a2fd4;
+        --accent-dim: #8b7ae8;
+        --accent-bg: rgba(107, 79, 232, 0.1);
+        --border: #e5e4eb;
+        --border-strong: #d1d0dc;
+        --shadow-sm: 0 1px 2px rgba(10,10,20,0.05), 0 1px 4px rgba(10,10,20,0.04);
+        --shadow-md: 0 4px 12px rgba(10,10,20,0.08), 0 2px 6px rgba(10,10,20,0.06);
+        --shadow-lg: 0 12px 40px rgba(10,10,20,0.12), 0 4px 16px rgba(10,10,20,0.08);
+        --shadow-xl: 0 24px 64px rgba(10,10,20,0.15), 0 8px 24px rgba(10,10,20,0.1);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+
+    body {
+      font-family: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; height: auto; display: block; }
+    code, pre { font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    code { font-size: 0.875em; background: var(--accent-bg); color: var(--accent-strong); padding: 0.15em 0.45em; border-radius: var(--radius-sm); }
+    pre { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; overflow-x: auto; line-height: 1.55; font-size: 0.85rem; }
+    pre code { background: transparent; color: var(--fg); padding: 0; font-size: inherit; }
+
+    .container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 1.5rem; }
+    .section { padding: 5rem 0; }
+    @media (max-width: 768px) { .section { padding: 3.5rem 0; } }
+
+    /* Header */
+    header { position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); z-index: 1000; background: rgba(10, 10, 15, 0.85); backdrop-filter: saturate(1.8) blur(20px); border-bottom: 1px solid var(--border); }
+    @media (prefers-color-scheme: light) { header { background: rgba(250, 250, 250, 0.85); } }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; height: 100%; }
+    .logo { display: flex; align-items: center; gap: 0.625rem; font-weight: 700; font-size: 1.125rem; letter-spacing: -0.02em; color: var(--fg); }
+    .logo-mark { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dim) 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 24px rgba(168, 141, 255, 0.4); }
+    .logo-mark svg { width: 20px; height: 20px; stroke: #fff; }
+    .nav { display: flex; align-items: center; gap: 2rem; }
+    .nav a { color: var(--fg-muted); font-size: 0.875rem; font-weight: 500; transition: color var(--transition-fast); position: relative; }
+    .nav a::after { content: ''; position: absolute; bottom: -4px; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: right; transition: transform var(--transition); }
+    .nav a:hover { color: var(--fg); }
+    .nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+    .nav a.active { color: var(--fg); }
+    .nav a.active::after { transform: scaleX(1); transform-origin: left; }
+    .header-cta { display: flex; align-items: center; gap: 0.75rem; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 600; font-size: 0.875rem; letter-spacing: 0.01em; border-radius: var(--radius-md); padding: 0.625rem 1.25rem; transition: all var(--transition-fast); border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: #0a0a0f; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn-secondary { background: transparent; color: var(--fg); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--bg-elevated); border-color: var(--accent); color: var(--accent-strong); }
+    .btn-ghost { background: transparent; color: var(--fg-muted); border-color: transparent; padding: 0.5rem 0.75rem; }
+    .btn-ghost:hover { color: var(--fg); background: var(--bg-card); }
+    .btn-sm { padding: 0.45rem 0.875rem; font-size: 0.8125rem; }
+    @media (max-width: 768px) { .nav { display: none; } .header-cta .btn-secondary { display: none; } }
+
+    /* Hero */
+    .hero { padding: calc(var(--header-h) + 5rem) 0 5rem; position: relative; overflow: hidden; }
+    .hero::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(168, 141, 255, 0.15) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 100% 100%, rgba(61, 220, 151, 0.08) 0%, transparent 50%); pointer-events: none; }
+    .hero-inner { position: relative; text-align: center; max-width: 800px; margin: 0 auto; }
+    .hero-badge { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--accent-bg); border: 1px solid rgba(168, 141, 255, 0.3); color: var(--accent-strong); padding: 0.375rem 0.875rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1.5rem; }
+    .hero h1 { font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; margin-bottom: 1.25rem; color: var(--fg); }
+    .hero h1 .accent { color: var(--accent); background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero p { font-size: clamp(1.125rem, 2vw, 1.375rem); color: var(--fg-muted); max-width: 640px; margin: 0 auto 2.5rem; line-height: 1.7; }
+    .hero-ctas { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 3rem; }
+    .hero-stats { display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+    .hero-stat { text-align: center; }
+    .hero-stat-value { font-size: 2rem; font-weight: 700; color: var(--fg); line-height: 1; font-variant-numeric: tabular-nums; }
+    .hero-stat-label { font-size: 0.75rem; color: var(--fg-subtle); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 0.375rem; font-weight: 500; }
+    @media (max-width: 768px) { .hero { padding: calc(var(--header-h) + 3rem) 0 3rem; } .hero-stats { gap: 1.5rem; } .hero-stat-value { font-size: 1.5rem; } }
+
+    /* Demo Visualization */
+    .demo-section { background: var(--bg-elevated); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .demo-container { position: relative; }
+    .demo-viewport { position: relative; background: #07060f; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border); aspect-ratio: 16/9; min-height: 400px; box-shadow: var(--shadow-xl); }
+    .demo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .demo-ui { position: absolute; inset: 0; pointer-events: none; }
+    .demo-hud { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 14px 0 12px; border-radius: 15px; background: rgba(15,16,23,.8); backdrop-filter: blur(14px) saturate(1.5); color: rgba(255,255,255,.88); font-size: 11.5px; font-weight: 550; box-shadow: 0 0 0 1px rgba(255,255,255,.09), 0 12px 30px -8px rgba(8,8,20,.5); font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 10; }
+    .demo-hud-dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc97; box-shadow: 0 0 0 0 rgba(61,220,151,.5); animation: pulse 2.4s ease-out infinite; }
+    .demo-hud-sep { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.28); }
+    .demo-hud-sws { display: inline-flex; }
+    .demo-hud-sws i { width: 9px; height: 9px; border-radius: 50%; margin-left: -3px; box-shadow: 0 0 0 1.5px rgba(15,16,23,1); }
+    .demo-hud-sws i:first-child { margin-left: 0; }
+    .demo-hud-m { color: rgba(255,255,255,.55); font-weight: 500; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.5); } 70%,100% { box-shadow: 0 0 0 7px rgba(61,220,151,0); } }
+    .demo-cursor { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; z-index: 5; }
+    .demo-cursor-pointer { position: absolute; left: -1.5px; top: -1.5px; width: 22px; height: 26px; overflow: visible; transform-origin: 2px 2px; filter: drop-shadow(0 1px 1px rgba(12,10,30,.22)) drop-shadow(0 5px 9px rgba(12,10,30,.2)); }
+    .demo-cursor-stack { position: absolute; left: 14px; top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; white-space: nowrap; transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+    .demo-cursor-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px 0 8px; border-radius: 11px; font-weight: 600; font-size: 11.5px; letter-spacing: .006em; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 14px -2px rgba(10,10,30,.28), 0 1px 2px rgba(10,10,30,.3); transform-origin: 0 0; }
+    .demo-cursor-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.92); flex: none; animation: pdp 1s ease-in-out infinite; }
+    @keyframes pdp { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+    .demo-cursor-name { max-width: min(210px,46vw); overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+    .demo-cursor-drift { position: absolute; left: 0; top: 0; animation: drift 7s ease-in-out infinite; }
+    @keyframes drift { 0%,100% { transform: translate(0,0); } 30% { transform: translate(2.4px,-2px); } 62% { transform: translate(-1.8px,2.4px); } }
+    .demo-trails { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+    .demo-tethers { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    .demo-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; margin-top: 1.5rem; }
+    .demo-control-btn { padding: 0.5rem 1rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .demo-legend { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-top: 1.5rem; font-size: 0.75rem; color: var(--fg-muted); }
+    .demo-legend-item { display: flex; align-items: center; gap: 0.5rem; }
+    .demo-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+    @media (max-width: 768px) { .demo-viewport { min-height: 300px; } .demo-hud { left: 12px; bottom: 12px; } }
+
+    /* Features */
+    .features { background: var(--bg); }
+    .section-header { text-align: center; max-width: 680px; margin: 0 auto 4rem; }
+    .section-header .badge { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--accent-bg); border: 1px solid rgba(168, 141, 255, 0.3); color: var(--accent-strong); padding: 0.375rem 0.875rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1rem; }
+    .section-header h2 { font-size: clamp(1.75rem, 3.5vw, 2.5rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 1rem; }
+    .section-header p { font-size: 1.125rem; color: var(--fg-muted); line-height: 1.7; }
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    @media (max-width: 1024px) { .features-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .features-grid { grid-template-columns: 1fr; } }
+    .feature-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; transition: all var(--transition); position: relative; overflow: hidden; }
+    .feature-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-dim)); transform: scaleX(0); transform-origin: left; transition: transform var(--transition); }
+    .feature-card:hover { border-color: var(--border-strong); transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    .feature-card:hover::before { transform: scaleX(1); }
+    .feature-icon { width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--accent-bg); display: flex; align-items: center; justify-content: center; margin-bottom: 1.25rem; color: var(--accent); }
+    .feature-icon svg { width: 24px; height: 24px; }
+    .feature-card h3 { font-size: 1.125rem; font-weight: 600; margin-bottom: 0.625rem; color: var(--fg); }
+    .feature-card p { color: var(--fg-muted); font-size: 0.9375rem; line-height: 1.7; }
+
+    /* Architecture */
+    .architecture { background: var(--bg-elevated); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .arch-graph-container { position: relative; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); min-height: 420px; }
+    .arch-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .arch-legend { position: absolute; bottom: 16px; left: 16px; right: 16px; display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 12px 16px; background: rgba(15,16,23,0.9); backdrop-filter: blur(14px) saturate(1.5); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 0.75rem; z-index: 10; }
+    .arch-legend-item { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg-muted); white-space: nowrap; }
+    .arch-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .arch-legend-dot.plugin { background: #a88dff; }
+    .arch-legend-dot.conductor { background: #ffb86b; }
+    .arch-legend-dot.viewer { background: #6ee7a8; }
+    .arch-legend-dot.overlay { background: #a99bff; }
+    .arch-legend-dot.proxy { background: #ff8f9b; }
+    .arch-legend-dot.devserver { background: #8fffa8; }
+    .arch-legend-dot.remote { background: #a99bff; }
+    .arch-flow { margin-top: 1.5rem; }
+    @media (max-width: 768px) { .arch-graph-container { min-height: 520px; } .arch-legend { position: static; margin-top: 12px; background: transparent; backdrop-filter: none; border: none; padding: 0; justify-content: center; } .arch-flow ol { grid-template-columns: 1fr; } }
+
+    /* Installation */
+    .install { background: var(--bg); }
+    .install-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 2.5rem; }
+    .install-tab { padding: 0.75rem 1.5rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 600; font-size: 0.875rem; color: var(--fg-muted); cursor: pointer; transition: all var(--transition-fast); }
+    .install-tab:hover { border-color: var(--border-strong); color: var(--fg); }
+    .install-tab.active { background: var(--accent-bg); border-color: rgba(168, 141, 255, 0.4); color: var(--accent-strong); }
+    .install-panel { display: none; animation: fadeIn 0.3s ease; }
+    .install-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .install-step { display: flex; gap: 1.5rem; margin-bottom: 2rem; align-items: flex-start; }
+    .install-step-num { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-bg); border: 1px solid rgba(168, 141, 255, 0.3); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem; font-family: 'Geist Mono', monospace; }
+    .install-step-content { flex: 1; }
+    .install-step-content h4 { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .install-step-content p { color: var(--fg-muted); font-size: 0.9375rem; margin-bottom: 0.75rem; }
+    .install-step-content pre { margin-top: 0.75rem; }
+    @media (max-width: 640px) { .install-step { flex-direction: column; gap: 0.75rem; } .install-step-num { width: 28px; height: 28px; font-size: 0.75rem; } }
+
+    /* API Reference */
+    .api { background: var(--bg-elevated); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .api-endpoint { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; }
+    .api-endpoint-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    .api-method { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 28px; padding: 0 0.75rem; border-radius: var(--radius-sm); font-family: 'Geist Mono', monospace; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+    .api-method.get { background: var(--success-bg); color: var(--success); }
+    .api-method.post { background: var(--accent-bg); color: var(--accent-strong); }
+    .api-method.ws { background: var(--warning-bg); color: var(--warning); }
+    .api-path { font-family: 'Geist Mono', monospace; font-size: 0.875rem; color: var(--fg); background: var(--bg-elevated); padding: 0.375rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .api-endpoint p { color: var(--fg-muted); font-size: 0.9375rem; margin-bottom: 1rem; }
+    .api-example { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; font-size: 0.8rem; overflow-x: auto; }
+    .api-example code { color: var(--fg); }
+
+    /* Code Examples */
+    .examples { background: var(--bg); }
+    .example-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 2rem; }
+    .example-tab { padding: 0.625rem 1.25rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 500; font-size: 0.8125rem; color: var(--fg-muted); cursor: pointer; transition: all var(--transition-fast); }
+    .example-tab:hover { border-color: var(--border-strong); color: var(--fg); }
+    .example-tab.active { background: var(--accent-bg); border-color: rgba(168, 141, 255, 0.4); color: var(--accent-strong); }
+    .example-panel { display: none; }
+    .example-panel.active { display: block; animation: fadeIn 0.3s ease; }
+    .example-panel pre { margin: 0; }
+    @media (max-width: 640px) { .example-tabs { gap: 0.375rem; } .example-tab { padding: 0.5rem 0.875rem; font-size: 0.75rem; } }
+
+    /* GitHub Link */
+    .github-banner { background: var(--bg-elevated); border-top: 1px solid var(--border); padding: 3rem 0; }
+    .github-banner-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; }
+    .github-banner-text h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.375rem; }
+    .github-banner-text p { color: var(--fg-muted); font-size: 0.9375rem; }
+    .github-banner-cta { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+    /* Footer */
+    footer { background: var(--bg); border-top: 1px solid var(--border); padding: 3rem 0 2rem; }
+    .footer-grid { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 3rem; margin-bottom: 3rem; }
+    @media (max-width: 768px) { .footer-grid { grid-template-columns: 1fr 1fr; gap: 2rem; } }
+    @media (max-width: 480px) { .footer-grid { grid-template-columns: 1fr; } }
+    .footer-brand p { color: var(--fg-muted); font-size: 0.9375rem; line-height: 1.7; margin-top: 1rem; max-width: 280px; }
+    .footer-brand .social { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+    .footer-brand .social a { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--fg-muted); transition: all var(--transition-fast); }
+    .footer-brand .social a:hover { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-bg); }
+    .footer-brand .social svg { width: 18px; height: 18px; }
+    .footer-col h4 { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-subtle); margin-bottom: 1rem; }
+    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+    .footer-col a { color: var(--fg-muted); font-size: 0.9375rem; transition: color var(--transition-fast); }
+    .footer-col a:hover { color: var(--accent-strong); }
+    .footer-bottom { padding-top: 2rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; color: var(--fg-subtle); }
+    .footer-bottom a { color: var(--fg-muted); transition: color var(--transition-fast); }
+    .footer-bottom a:hover { color: var(--accent-strong); }
+
+    /* Scroll reveal */
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+    /* Focus visible for keyboard nav */
+    :focus:not(:focus-visible) { outline: none; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+    /* Selection */
+    ::selection { background: var(--accent-bg); color: var(--accent-strong); }
+  </style>
+</head>
+<body>
+  <header role="banner">
+    <div class="container header-inner">
+      <a href="#" class="logo" aria-label="Kilo Swarm Home">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+        </span>
+        <span>Kilo Swarm</span>
+      </a>
+      <nav class="nav" role="navigation" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#install">Install</a>
+        <a href="#api">API</a>
+        <a href="#examples">Examples</a>
+      </nav>
+      <div class="header-cta">
+        <a href="https://github.com/brgjr10/kilo-swarm" class="btn btn-ghost" target="_blank" rel="noopener" aria-label="View on GitHub">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+          GitHub
+        </a>
+        <a href="#install" class="btn btn-primary">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <span class="hero-badge">v0.1.1 — MIT License</span>
+        <h1 id="hero-title">Live cursor visualization for <span class="accent">Kilo agents</span></h1>
+        <p>See every agent as a cursor on your running app — multiplayer-style debugging for AI coding workflows. Built on <a href="https://github.com/liveswarm/liveswarm" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline;">Liveswarm</a>, adapted for Kilo with a zero-dependency Node 22 conductor, SSE streaming, and a WebSocket-controlled viewer portal.</p>
+        <div class="hero-ctas">
+          <a href="#install" class="btn btn-primary btn-lg">Get Started</a>
+          <a href="https://github.com/brgjr10/kilo-swarm" class="btn btn-secondary btn-lg" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-value">0 deps</div>
+            <div class="hero-stat-label">Core runtime</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">Node 22</div>
+            <div class="hero-stat-label">Modern runtime</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">SSE + WS</div>
+            <div class="hero-stat-label">Real-time transport</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">~480 LOC</div>
+            <div class="hero-stat-label">Overlay bundle</div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="improvements section" aria-labelledby="improvements-title" style="background: var(--bg);">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge" style="background: var(--success-bg); border-color: rgba(61, 220, 151, 0.3); color: var(--success);">Recent Improvements</span>
+          <h2 id="improvements-title">v0.1.1 — Bug fixes &amp; polish</h2>
+          <p>Patch release addressing stability, resource management, and developer experience issues from v0.1.0.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed emit-event.sh</h3>
+            <p>Now uses local <code>ws</code> dependency instead of requiring global install. Works out of the box in any environment.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed static server race conditions</h3>
+            <p>Eliminated resource leaks and race conditions in the viewer's static file server. Cleaner shutdown, no orphaned handles.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed conductor EADDRINUSE</h3>
+            <p>Graceful port conflict handling with automatic retry and clear error messages. No more silent failures on busy ports.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed JSON escaping in hooks</h3>
+            <p>Proper escaping of special characters in hook payloads. Prevents malformed JSON and downstream parse errors.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed CLI help system</h3>
+            <p><code>kilo-swarm help</code> and <code>--help</code> flags now work correctly across all subcommands with consistent formatting.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Fixed overlay animation cleanup</h3>
+            <p>Canvas trails and animation frames now properly dispose on unmount. No memory leaks during long sessions.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true" style="background: var(--success-bg); color: var(--success);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h3>Improved dev server detection</h3>
+            <p>Smarter port scanning with configurable skip list (<code>KILO_SWARM_SKIP_PORTS</code>), faster startup, fewer false positives.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo-section section" aria-labelledby="demo-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">Live Preview</span>
+          <h2 id="demo-title">See it in action</h2>
+          <p>This interactive demo simulates the Kilo Swarm overlay rendering multiple agent cursors with trails, labels, and real-time updates.</p>
+        </div>
+        <div class="demo-container reveal">
+          <div class="demo-viewport" role="img" aria-label="Kilo Swarm overlay demo showing multiple agent cursors with trails on a dark background">
+            <canvas class="demo-canvas" id="demoCanvas" aria-hidden="true"></canvas>
+            <div class="demo-ui">
+              <div class="demo-hud" role="status" aria-live="polite">
+                <span class="demo-hud-dot" aria-hidden="true"></span>
+                <span>Live</span>
+                <span class="demo-hud-sep" aria-hidden="true"></span>
+                <span class="demo-hud-sws" id="demoHudSws" aria-hidden="true"></span>
+                <span class="demo-hud-sep" aria-hidden="true"></span>
+                <span>3 agents</span>
+                <span class="demo-hud-sep" aria-hidden="true"></span>
+                <span class="demo-hud-m" id="demoTimer">0:00</span>
+              </div>
+            </div>
+            <svg class="demo-tethers" id="demoTethers" aria-hidden="true"></svg>
+          </div>
+          <div class="demo-controls">
+            <button class="btn btn-secondary demo-control-btn" id="demoAddAgent" type="button">Add Agent</button>
+            <button class="btn btn-secondary demo-control-btn" id="demoRemoveAgent" type="button">Remove Agent</button>
+            <button class="btn btn-primary demo-control-btn" id="demoSimulate" type="button">Simulate Activity</button>
+            <button class="btn btn-ghost demo-control-btn" id="demoReset" type="button">Reset</button>
+          </div>
+          <div class="demo-legend" role="list" aria-label="Agent color legend">
+            <div class="demo-legend-item" role="listitem"><span class="demo-legend-dot" id="legendMain" style="background: #a88dff;" aria-hidden="true"></span>Main Agent</div>
+            <div class="demo-legend-item" role="listitem"><span class="demo-legend-dot" id="legendSub1" style="background: #ffb86b;" aria-hidden="true"></span>Code Writer</div>
+            <div class="demo-legend-item" role="listitem"><span class="demo-legend-dot" id="legendSub2" style="background: #6ee7a8;" aria-hidden="true"></span>Test Runner</div>
+            <div class="demo-legend-item" role="listitem"><span class="demo-legend-dot" id="legendSub3" style="background: #a99bff;" aria-hidden="true"></span>Reviewer</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="features section" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">Why Kilo Swarm</span>
+          <h2 id="features-title">Built for AI coding workflows</h2>
+          <p>Every design decision optimizes for visibility, clarity, and zero-friction adoption.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+            </div>
+            <h3>Multiplayer-style cursors</h3>
+            <p>Each Kilo agent appears as a distinct, animated cursor with its own color, label, and motion trail — exactly like collaborative editing, but for AI agents.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+            <h3>Real-time SSE streaming</h3>
+            <p>Zero-latency Server-Sent Events from the conductor. Events arrive in <10ms locally. Automatic reconnection with replay support for late joiners.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+            </div>
+            <h3>Zero-dependency overlay</h3>
+            <p>The browser overlay is ~480 lines of vanilla JS with no dependencies. Shadow DOM isolation, OKLCH color space, reduced-motion respect, and 60fps canvas trails.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Native Kilo integration</h3>
+            <p>Install as a Kilo plugin — hooks fire on session start, tool use, and subagent spawn. Zero config, auto-starts conductor, opens viewer, detects your dev server.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2"/><path d="M12 21v2"/><path d="M4.22 4.22l1.42 1.42"/><path d="M18.36 18.36l1.42 1.42"/><path d="M1 12h2"/><path d="M21 12h2"/><path d="M4.22 19.78l1.42-1.42"/><path d="M18.36 5.64l1.42-1.42"/></svg>
+            </div>
+            <h3>Remote control via WebSocket</h3>
+            <p>The viewer portal exposes a WebSocket for programmatic navigate/reload/close. Drive the viewer from CI, scripts, or other tools.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            </div>
+            <h3>Dev server auto-detection</h3>
+            <p>The <code>watch</code> command scans common ports (Vite, Next.js, Astro, webpack) and proxies your app with overlay injection — no manual URL configuration needed.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="architecture section" aria-labelledby="arch-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">System Architecture</span>
+          <h2 id="arch-title">How it fits together</h2>
+          <p>Five components centered on the Conductor (SSE hub). The CLI <code>watch</code> command starts the Conductor, Viewer, and Proxy automatically.</p>
+        </div>
+        <div class="reveal">
+          <div class="arch-graph-container" role="img" aria-label="Kilo Swarm architecture diagram showing components and data flow">
+            <canvas class="arch-canvas" id="archCanvas" aria-hidden="true"></canvas>
+            <div class="arch-legend" id="archLegend" aria-label="Component legend"></div>
+          </div>
+          <div class="arch-flow" aria-label="Data flow steps">
+            <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: var(--fg);">Data Flow</h3>
+            <ol style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem; color: var(--fg-muted); font-size: 0.9375rem; line-height: 1.7; padding-left: 1.25rem;">
+              <li><span style="color: var(--accent); font-weight: 600;">1.</span> Kilo plugin hooks fire on session start, tool use, subagent spawn</li>
+              <li><span style="color: var(--accent); font-weight: 600;">2.</span> Hooks POST to Conductor <code>/api/agent</code> &amp; <code>/api/event</code></li>
+              <li><span style="color: var(--accent); font-weight: 600;">3.</span> Conductor broadcasts events via SSE <code>/stream</code> to Overlay + Viewer</li>
+              <li><span style="color: var(--accent); font-weight: 600;">4.</span> <code>kilo-swarm watch</code> starts Proxy → proxies Dev Server, injects Overlay</li>
+              <li><span style="color: var(--accent); font-weight: 600;">5.</span> Viewer iframe loads proxied URL; Overlay renders cursors via SSE</li>
+              <li><span style="color: var(--accent); font-weight: 600;">6.</span> Remote control via Viewer WebSocket <code>/ctrl</code> (navigate/reload/close)</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="install section" aria-labelledby="install-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">Installation</span>
+          <h2 id="install-title">Three ways to run</h2>
+          <p>Choose the integration level that fits your workflow.</p>
+        </div>
+
+        <div class="install-tabs" role="tablist" aria-label="Installation methods">
+          <button class="install-tab active" role="tab" aria-selected="true" aria-controls="panel-plugin" id="tab-plugin" data-panel="panel-plugin">Kilo Plugin (Recommended)</button>
+          <button class="install-tab" role="tab" aria-selected="false" aria-controls="panel-cli" id="tab-cli" data-panel="panel-cli">CLI Standalone</button>
+          <button class="install-tab" role="tab" aria-selected="false" aria-controls="panel-manual" id="tab-manual" data-panel="panel-manual">Manual / Development</button>
+        </div>
+
+        <div class="install-panel active" id="panel-plugin" role="tabpanel" aria-labelledby="tab-plugin">
+          <div class="install-step reveal">
+            <span class="install-step-num">1</span>
+            <div class="install-step-content">
+              <h4>Add to your Kilo project</h4>
+              <p>Create <code>.kilo/plugins.json</code> in your project root:</p>
+              <pre><code>{
+  "plugins": [
+    { "path": "~/kilo-swarm/kilo-plugin" }
+  ]
+}</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">2</span>
+            <div class="install-step-content">
+              <h4>Or install globally</h4>
+              <p>Symlink into Kilo's global plugin directory:</p>
+              <pre><code>mkdir -p ~/.kilo/plugins
+ln -s ~/kilo-swarm/kilo-plugin ~/.kilo/plugins/kilo-swarm</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">3</span>
+            <div class="install-step-content">
+              <h4>Run Kilo normally</h4>
+              <p>The plugin auto-starts the conductor, opens the viewer, detects your dev server, and injects cursors. No extra commands needed.</p>
+              <pre><code>kilo run</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">4</span>
+            <div class="install-step-content">
+              <h4>Verify</h4>
+              <pre><code>kilo plugin list
+# Should show: kilo-swarm  0.1.1  ~/kilo-swarm/kilo-plugin</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="install-panel" id="panel-cli" role="tabpanel" aria-labelledby="tab-cli" hidden>
+          <div class="install-step reveal">
+            <span class="install-step-num">1</span>
+            <div class="install-step-content">
+              <h4>From the kilo-swarm directory</h4>
+              <p>Auto-detects your dev server, starts the proxy, opens the viewer:</p>
+              <pre><code>./kilo-swarm watch</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">2</span>
+            <div class="install-step-content">
+              <h4>Explicit dev server URL</h4>
+              <p>If auto-detection doesn't find your server:</p>
+              <pre><code>./kilo-swarm watch --url http://localhost:5173</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">3</span>
+            <div class="install-step-content">
+              <h4>Other commands</h4>
+              <pre><code>./kilo-swarm viewer   # Standalone viewer portal only
+./kilo-swarm doctor   # Health check (Node, conductor port)
+./kilo-swarm help     # Full usage</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="install-panel" id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
+          <div class="install-step reveal">
+            <span class="install-step-num">1</span>
+            <div class="install-step-content">
+              <h4>Start the conductor</h4>
+              <pre><code>node conductor/conductor.mjs</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">2</span>
+            <div class="install-step-content">
+              <h4>Start the viewer portal</h4>
+              <pre><code>node cli/kilo-swarm.mjs viewer --no-open</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">3</span>
+            <div class="install-step-content">
+              <h4>Start your dev server</h4>
+              <pre><code>npm run dev  # or your framework's dev command</code></pre>
+            </div>
+          </div>
+          <div class="install-step reveal">
+            <span class="install-step-num">4</span>
+            <div class="install-step-content">
+              <h4>Open the viewer</h4>
+              <p>Navigate to <code>http://127.0.0.1:7779</code> in your browser.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="api" class="api section" aria-labelledby="api-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">API Reference</span>
+          <h2 id="api-title">Conductor HTTP &amp; WebSocket API</h2>
+          <p>Base URL: <code>http://127.0.0.1:7778</code> (configurable via <code>KILO_SWARM_PORT</code>)</p>
+        </div>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method get">GET</span>
+            <code class="api-path">/health</code>
+          </div>
+          <p>Health check. Returns conductor status, connected clients, and registered agents.</p>
+          <pre class="api-example"><code>{
+  "ok": true,
+  "version": "0.1.1",
+  "pid": 12345,
+  "clients": 2,
+  "agents": 3,
+  "events": 147
+}</code></pre>
+        </article>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method get">GET</span>
+            <code class="api-path">/stream</code>
+          </div>
+          <p>Server-Sent Events stream. Event type: <code>swarm</code>. Each event contains agent activity.</p>
+          <pre class="api-example"><code>{
+  "v": 1,
+  "seq": 42,
+  "ts": 1700000000123,
+  "session": "my-session",
+  "kind": "tool.post",
+  "agent": { "id": "agent-1", "type": "subagent", "label": "Code Writer", "parent": "main" },
+  "extra": { "tool": "Write", "file": "src/main.ts" }
+}</code></pre>
+        </article>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method get">GET</span>
+            <code class="api-path">/overlay.js</code>
+          </div>
+          <p>Serves the browser overlay script. <code>Cache-Control: no-cache</code> for development.</p>
+        </article>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method post">POST</span>
+            <code class="api-path">/api/agent</code>
+          </div>
+          <p>Register or update an agent.</p>
+          <pre class="api-example"><code>{
+  "session_id": "my-session",
+  "agent_id": "agent-1",
+  "agent_type": "subagent",
+  "label": "Code Writer",
+  "parent": "main",
+  "kind": "agent.start",
+  "summary": "Started writing feature"
+}</code></pre>
+        </article>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method post">POST</span>
+            <code class="api-path">/api/event</code>
+          </div>
+          <p>Send a generic event.</p>
+          <pre class="api-example"><code>{
+  "session_id": "my-session",
+  "agent_id": "agent-1",
+  "kind": "tool.post",
+  "extra": { "tool": "Write", "file": "src/main.ts", "call_id": "abc123" }
+}</code></pre>
+        </article>
+
+        <article class="api-endpoint reveal">
+          <div class="api-endpoint-header">
+            <span class="api-method ws">WS</span>
+            <code class="api-path">ws://127.0.0.1:7779/ctrl</code>
+          </div>
+          <p>Viewer WebSocket for remote control. Text frames with JSON payloads.</p>
+          <pre class="api-example"><code>{ "type": "navigate", "url": "http://localhost:5173" }
+{ "type": "reload" }
+{ "type": "close" }
+{ "type": "ping", "id": "optional-correlation-id" }</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <section id="examples" class="examples section" aria-labelledby="examples-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="badge">Code Examples</span>
+          <h2 id="examples-title">Integration snippets</h2>
+          <p>Quick references for common tasks.</p>
+        </div>
+
+        <div class="example-tabs" role="tablist" aria-label="Code examples">
+          <button class="example-tab active" role="tab" aria-selected="true" aria-controls="ex-inject" id="tab-inject" data-panel="ex-inject">Manual Overlay Injection</button>
+          <button class="example-tab" role="tab" aria-selected="false" aria-controls="ex-simulate" id="tab-simulate" data-panel="ex-simulate">Simulate Events</button>
+          <button class="example-tab" role="tab" aria-selected="false" aria-controls="ex-remote" id="tab-remote" data-panel="ex-remote">Remote Control Viewer</button>
+          <button class="example-tab" role="tab" aria-selected="false" aria-controls="ex-env" id="tab-env" data-panel="ex-env">Environment Variables</button>
+        </div>
+
+        <div class="example-panel active" id="ex-inject" role="tabpanel" aria-labelledby="tab-inject">
+          <pre><code>// Paste in browser DevTools console on any page
+const s = document.createElement('script');
+s.src = 'http://127.0.0.1:7778/overlay.js';
+document.head.appendChild(s);
+
+// Access internal state for debugging
+window.KiloSwarm  // { ingest, reset, connect }</code></pre>
+        </div>
+
+        <div class="example-panel" id="ex-simulate" role="tabpanel" aria-labelledby="tab-simulate" hidden>
+          <pre><code>// Simulate agent events after injecting overlay
+window.KiloSwarm.ingest({
+  v: 1, seq: 1, ts: Date.now(), session: 'test',
+  kind: 'agent.start',
+  agent: { id: 'test-agent', type: 'subagent', label: 'Test Agent', parent: 'main' }
+});
+
+// Tool event
+window.KiloSwarm.ingest({
+  v: 1, seq: 2, ts: Date.now(), session: 'test',
+  kind: 'tool.post',
+  agent: { id: 'test-agent', type: 'subagent', label: 'Test Agent', parent: 'main' },
+  extra: { tool: 'Write', file: 'src/example.ts' }
+});</code></pre>
+        </div>
+
+        <div class="example-panel" id="ex-remote" role="tabpanel" aria-labelledby="tab-remote" hidden>
+          <pre><code>// Navigate viewer from a script (requires ws package)
+const WebSocket = require('ws');
+const ws = new WebSocket('ws://127.0.0.1:7779/ctrl');
+ws.on('open', () => {
+  ws.send(JSON.stringify({ type: 'navigate', url: 'http://localhost:5173' }));
+  setTimeout(() => process.exit(0), 200);
+});
+
+// Or use the helper script
+~/kilo-swarm/kilo-plugin/scripts/emit-event.sh navigate http://localhost:5173</code></pre>
+        </div>
+
+        <div class="example-panel" id="ex-env" role="tabpanel" aria-labelledby="tab-env" hidden>
+          <pre><code># Conductor HTTP/SSE port (default: 7778)
+export KILO_SWARM_PORT=7778
+
+# Data directory for logs/state (default: ~/.kilo-swarm)
+export KILO_SWARM_HOME=~/.kilo-swarm
+
+# Extra allowed origins for CORS (comma-separated)
+export KILO_SWARM_ORIGINS="https://preview.example.com,https://staging.example.com"
+
+# Conductor idle timeout in minutes before auto-exit (default: 120)
+export KILO_SWARM_IDLE_MIN=120
+
+# Disable conductor entirely
+export KILO_SWARM=off
+
+# Ports to skip during dev server detection
+export KILO_SWARM_SKIP_PORTS="3000,8080"
+
+# Override conductor URL (used by hooks/scripts)
+export KILO_SWARM_CONDUCTOR=http://127.0.0.1:7778
+
+# Override viewer WebSocket URL
+export KILO_SWARM_VIEWER_WS=ws://127.0.0.1:7779/ctrl</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="github-banner" aria-labelledby="github-title">
+      <div class="container github-banner-inner">
+        <div class="github-banner-text reveal">
+          <h3 id="github-title">Open source, MIT licensed</h3>
+          <p>Adapted from <a href="https://github.com/liveswarm/liveswarm" target="_blank" rel="noopener">Liveswarm</a> for Kilo. Contributions welcome.</p>
+        </div>
+        <div class="github-banner-cta reveal">
+          <a href="https://github.com/brgjr10/kilo-swarm" class="btn btn-primary" target="_blank" rel="noopener">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+            View on GitHub
+          </a>
+          <a href="https://github.com/brgjr10/kilo-swarm/issues/new" class="btn btn-secondary" target="_blank" rel="noopener">Report Issue</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#" class="logo" aria-label="Kilo Swarm Home">
+            <span class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+            </span>
+            <span>Kilo Swarm</span>
+          </a>
+          <p>Live cursor visualization for Kilo agents. Multiplayer-style debugging for AI coding workflows.</p>
+          <div class="social">
+            <a href="https://github.com/brgjr10/kilo-swarm" target="_blank" rel="noopener" aria-label="GitHub">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+            </a>
+            <a href="https://github.com/brgjr10/kilo-swarm/issues" target="_blank" rel="noopener" aria-label="Issues">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </a>
+            <a href="https://github.com/brgjr10/kilo-swarm/discussions" target="_blank" rel="noopener" aria-label="Discussions">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#api">API Reference</a></li>
+            <li><a href="#examples">Examples</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Installation</h4>
+          <ul>
+            <li><a href="#install">Kilo Plugin</a></li>
+            <li><a href="#install">CLI Standalone</a></li>
+            <li><a href="#install">Manual Setup</a></li>
+            <li><a href="https://github.com/brgjr10/kilo-swarm/blob/main/README.md" target="_blank" rel="noopener">Full Docs</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Community</h4>
+          <ul>
+            <li><a href="https://github.com/brgjr10/kilo-swarm/issues" target="_blank" rel="noopener">Bug Reports</a></li>
+            <li><a href="https://github.com/brgjr10/kilo-swarm/discussions" target="_blank" rel="noopener">Discussions</a></li>
+            <li><a href="https://github.com/brgjr10/kilo-swarm/pulls" target="_blank" rel="noopener">Pull Requests</a></li>
+            <li><a href="https://github.com/liveswarm/liveswarm" target="_blank" rel="noopener">Liveswarm (upstream)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2025 Kilo Swarm — MIT License</p>
+        <p>Built with <a href="https://kilo.ai" target="_blank" rel="noopener">Kilo</a> · Adapted from <a href="https://github.com/liveswarm/liveswarm" target="_blank" rel="noopener">Liveswarm</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Demo canvas animation
+    (function() {
+      'use strict';
+      const canvas = document.getElementById('demoCanvas');
+      const tethers = document.getElementById('demoTethers');
+      const hudSws = document.getElementById('demoHudSws');
+      const timer = document.getElementById('demoTimer');
+      const addBtn = document.getElementById('demoAddAgent');
+      const removeBtn = document.getElementById('demoRemoveAgent');
+      const simBtn = document.getElementById('demoSimulate');
+      const resetBtn = document.getElementById('demoReset');
+      const legendDots = {
+        main: document.getElementById('legendMain'),
+        sub1: document.getElementById('legendSub1'),
+        sub2: document.getElementById('legendSub2'),
+        sub3: document.getElementById('legendSub3')
+      };
+
+      if (!canvas || !canvas.getContext) return;
+
+      const ctx = canvas.getContext('2d');
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let width = 0, height = 0;
+      let raf = 0;
+      let startTime = Date.now();
+      let paused = false;
+
+      // Agent colors (OKLCH-derived, matching overlay)
+      const COLORS = {
+        main: { base: '#a88dff', deep: '#7a63c4', soft: '#d4c4ff' },
+        sub1: { base: '#ffb86b', deep: '#c48a3e', soft: '#ffe0b3' },
+        sub2: { base: '#6ee7a8', deep: '#3ec47a', soft: '#bfffe0' },
+        sub3: { base: '#a99bff', deep: '#7a63c4', soft: '#d4c4ff' },
+        sub4: { base: '#ff8f9b', deep: '#c45a6a', soft: '#ffd0d4' },
+        sub5: { base: '#8fffa8', deep: '#5fc46f', soft: '#d0ffd4' }
+      };
+
+      const AGENT_TYPES = ['main', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5'];
+
+      let agents = [];
+      let trails = new Map();
+      const TRAIL_LIFETIME = 440;
+      const MAX_AGENTS = 6;
+
+      function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+      function now() { return performance.now(); }
+      function vp() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        return { w: rect.width, h: rect.height };
+      }
+
+      function resize() {
+        const v = vp();
+        width = Math.round(v.w * dpr);
+        height = Math.round(v.h * dpr);
+        canvas.width = width;
+        canvas.height = height;
+        canvas.style.width = v.w + 'px';
+        canvas.style.height = v.h + 'px';
+        tethers.setAttribute('width', width);
+        tethers.setAttribute('height', height);
+        tethers.style.width = v.w + 'px';
+        tethers.style.height = v.h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Reposition agents
+        agents.forEach(a => {
+          a.x = clamp(a.x, 20, v.w - 20);
+          a.y = clamp(a.y, 20, v.h - 20);
+        });
+      }
+
+      function createAgent(id, type, label) {
+        const v = vp();
+        const colors = COLORS[type] || COLORS.main;
+        return {
+          id, type, label,
+          col: colors,
+          x: v.w * (0.2 + Math.random() * 0.6),
+          y: v.h * (0.2 + Math.random() * 0.6),
+          targetX: 0, targetY: 0,
+          moving: false,
+          moveStart: 0, moveDuration: 0,
+          trail: []
+        };
+      }
+
+      function initAgents() {
+        agents = [
+          createAgent('main', 'main', 'Main Agent'),
+          createAgent('agent-1', 'sub1', 'Code Writer'),
+          createAgent('agent-2', 'sub2', 'Test Runner')
+        ];
+        trails.clear();
+        agents.forEach(a => trails.set(a.id, []));
+        updateHud();
+      }
+
+      function updateHud() {
+        if (!hudSws) return;
+        hudSws.innerHTML = '';
+        agents.slice(0, 6).forEach(a => {
+          const dot = document.createElement('i');
+          dot.style.background = a.col.base;
+          hudSws.appendChild(dot);
+        });
+      }
+
+      function formatTime(ms) {
+        const s = Math.floor(ms / 1000);
+        return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+      }
+
+      function moveAgent(a, x, y, duration = 800) {
+        a.targetX = clamp(x, 20, vp().w - 20);
+        a.targetY = clamp(y, 20, vp().h - 20);
+        a.moveStart = now();
+        a.moveDuration = duration;
+        a.moving = true;
+      }
+
+      function randomMove() {
+        const v = vp();
+        agents.forEach(a => {
+          if (Math.random() < 0.3) {
+            moveAgent(a,
+              v.w * (0.15 + Math.random() * 0.7),
+              v.h * (0.15 + Math.random() * 0.7),
+              600 + Math.random() * 1000
+            );
+          }
+        });
+      }
+
+      function drawPointer(ctx, x, y, color, scale = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 17.2);
+        ctx.lineTo(4.5, 13.1);
+        ctx.lineTo(7.5, 19.9);
+        ctx.lineTo(10.4, 18.6);
+        ctx.lineTo(7.4, 11.9);
+        ctx.lineTo(13.6, 11.7);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPill(ctx, x, y, label, color, deepColor, flippedX, flippedY) {
+        const fontSize = 11.5;
+        ctx.font = '600 ' + fontSize + 'px "Geist", system-ui, sans-serif';
+        const textWidth = ctx.measureText(label).width;
+        const pillWidth = textWidth + 24;
+        const pillHeight = 22;
+        const radius = 11;
+
+        const px = flippedX ? x - 14 - pillWidth : x + 14;
+        const py = flippedY ? y - 18 - pillHeight : y + 18;
+
+        // Pill background
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillWidth, pillHeight, radius);
+        ctx.fillStyle = deepColor;
+        ctx.fill();
+        // Border highlight
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // Shadow
+        ctx.shadowColor = 'rgba(10,10,30,0.3)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 6;
+        ctx.fill();
+        ctx.restore();
+
+        // Dot indicator
+        const dotX = px + 8;
+        const dotY = py + 11;
+        const pulse = 0.35 + 0.65 * Math.abs(Math.sin(now() / 1000));
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 3 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.92 * pulse) + ')';
+        ctx.fill();
+
+        // Label
+        ctx.fillStyle = '#fff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, px + 16, py + 11);
+      }
+
+      function drawTrails() {
+        const n = now();
+        ctx.lineCap = 'butt';
+        trails.forEach((trail, id) => {
+          const agent = agents.find(a => a.id === id);
+          if (!agent) return;
+          while (trail.length && n - trail[0].t > TRAIL_LIFETIME) trail.shift();
+          if (trail.length < 2) return;
+          for (let i = 1; i < trail.length; i++) {
+            const q = trail[i], p = trail[i - 1];
+            const k = 1 - (n - q.t) / TRAIL_LIFETIME;
+            if (k <= 0) continue;
+            const rgb = hexToRgb(agent.col.base);
+            ctx.strokeStyle = 'rgba(' + rgb.join(',') + ',' + (0.5 * k * k).toFixed(3) + ')';
+            ctx.lineWidth = 0.6 + 3.4 * k * k;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+          }
+        });
+      }
+
+      function hexToRgb(hex) {
+        const m = hex.match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+        return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [168, 141, 255];
+      }
+
+      function drawTethers() {
+        tethers.innerHTML = '';
+        const v = vp();
+        const main = agents.find(a => a.id === 'main');
+        if (!main) return;
+        agents.forEach(a => {
+          if (a.id === 'main') return;
+          const dx = a.x - main.x, dy = a.y - main.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const mx = (main.x + a.x) / 2;
+          const my = (main.y + a.y) / 2;
+          const bend = Math.min(d * 0.18, 40);
+          const cx = mx - dy / d * bend;
+          const cy = my + dx / d * bend;
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', 'M' + main.x.toFixed(1) + ' ' + main.y.toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + a.x.toFixed(1) + ' ' + a.y.toFixed(1));
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', a.col.base);
+          path.setAttribute('stroke-width', '1.6');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('stroke-dasharray', '1 5');
+          path.setAttribute('stroke-opacity', '0.5');
+          tethers.appendChild(path);
+        });
+      }
+
+      function tick() {
+        if (paused) return;
+        const n = now();
+        const v = vp();
+
+        // Clear
+        ctx.clearRect(0, 0, v.w, v.h);
+
+        // Update agent positions
+        agents.forEach(a => {
+          if (a.moving) {
+            const t = Math.min(1, (n - a.moveStart) / a.moveDuration);
+            const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            a.x = a.x + (a.targetX - a.x) * e;
+            a.y = a.y + (a.targetY - a.y) * e;
+            if (t >= 1) a.moving = false;
+          }
+          // Add to trail
+          const trail = trails.get(a.id);
+          if (trail) trail.push({ x: a.x, y: a.y, t: n });
+
+          // Draw cursor
+          const flippedX = a.x > v.w - 160;
+          const flippedY = a.y > v.h - 60;
+          drawPointer(ctx, a.x, a.y, a.col.base);
+          drawPill(ctx, a.x, a.y, a.label, a.col.base, a.col.deep, flippedX, flippedY);
+        });
+
+        drawTrails();
+        drawTethers();
+
+        // Timer
+        if (timer) timer.textContent = formatTime(Date.now() - startTime);
+
+        raf = requestAnimationFrame(tick);
+      }
+
+      // Controls
+      addBtn?.addEventListener('click', () => {
+        if (agents.length >= MAX_AGENTS) return;
+        const idx = agents.length;
+        const type = AGENT_TYPES[idx] || 'sub1';
+        const labels = ['Code Writer', 'Test Runner', 'Reviewer', 'Debugger', 'Architect', 'Docs Writer'];
+        const agent = createAgent('agent-' + idx, type, labels[idx - 1] || 'Agent ' + idx);
+        agents.push(agent);
+        trails.set(agent.id, []);
+        updateHud();
+      });
+
+      removeBtn?.addEventListener('click', () => {
+        const subs = agents.filter(a => a.id !== 'main');
+        if (subs.length === 0) return;
+        const removed = subs.pop();
+        agents = agents.filter(a => a.id !== removed.id);
+        trails.delete(removed.id);
+        updateHud();
+      });
+
+      simBtn?.addEventListener('click', () => {
+        randomMove();
+      });
+
+      resetBtn?.addEventListener('click', () => {
+        startTime = Date.now();
+        initAgents();
+      });
+
+      // Resize handling
+      let resizeTO;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTO);
+        resizeTO = setTimeout(() => {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          resize();
+        }, 100);
+      });
+
+      // Visibility handling
+      document.addEventListener('visibilitychange', () => {
+        paused = document.hidden;
+        if (!paused) {
+          startTime = Date.now() - (Date.now() - startTime); // Keep relative time
+          tick();
+        }
+      });
+
+      // Initialize
+      resize();
+      initAgents();
+      tick();
+
+      // Periodic random movement
+      setInterval(() => {
+        if (!paused && Math.random() < 0.15) randomMove();
+      }, 3000);
+    })();
+
+    // Tab switching
+    (function() {
+      function setupTabs(tabSelector, panelSelector, activeClass) {
+        const tabs = document.querySelectorAll(tabSelector);
+        const panels = document.querySelectorAll(panelSelector);
+        tabs.forEach(tab => {
+          tab.addEventListener('click', () => {
+            const target = tab.dataset.panel;
+            tabs.forEach(t => {
+              t.classList.remove(activeClass);
+              t.setAttribute('aria-selected', 'false');
+            });
+            panels.forEach(p => {
+              p.classList.remove(activeClass);
+              p.hidden = true;
+            });
+            tab.classList.add(activeClass);
+            tab.setAttribute('aria-selected', 'true');
+            const panel = document.getElementById(target);
+            if (panel) {
+              panel.classList.add(activeClass);
+              panel.hidden = false;
+            }
+          });
+          // Keyboard support
+          tab.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              tab.click();
+            }
+          });
+        });
+      }
+
+      setupTabs('.install-tab', '.install-panel', 'active');
+      setupTabs('.example-tab', '.example-panel', 'active');
+    })();
+
+    // Scroll reveal
+    (function() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.reveal').forEach(el => el.classList.add('visible'));
+        return;
+      }
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    })();
+
+    // Architecture graph
+    (function() {
+      'use strict';
+      const canvas = document.getElementById('archCanvas');
+      const legend = document.getElementById('archLegend');
+      if (!canvas || !canvas.getContext) return;
+
+      const ctx = canvas.getContext('2d');
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let width = 0, height = 0;
+      let raf = 0;
+      let animationTime = 0;
+      let hoveredNode = null;
+
+      const COLORS = {
+        plugin: { base: '#a88dff', deep: '#7a63c4', glow: 'rgba(168,141,255,0.4)' },
+        conductor: { base: '#ffb86b', deep: '#c48a3e', glow: 'rgba(255,184,107,0.4)' },
+        viewer: { base: '#6ee7a8', deep: '#3ec47a', glow: 'rgba(110,231,168,0.4)' },
+        overlay: { base: '#a99bff', deep: '#7a63c4', glow: 'rgba(169,155,255,0.4)' },
+        devserver: { base: '#ff8f9b', deep: '#c45a6a', glow: 'rgba(255,143,155,0.4)' },
+        edge: { base: 'rgba(139,136,150,0.5)', active: 'rgba(168,141,255,0.8)' }
+      };
+
+      const nodes = [
+        { id: 'plugin', type: 'plugin', label: 'Kilo Plugin', subtitle: 'hooks', x: 0.12, y: 0.3, r: 85, pulse: 0 },
+        { id: 'conductor', type: 'conductor', label: 'Conductor', subtitle: 'SSE server :7778', x: 0.5, y: 0.18, r: 100, pulse: 0 },
+        { id: 'viewer', type: 'viewer', label: 'Viewer Portal', subtitle: 'WS /ctrl :7779', x: 0.5, y: 0.5, r: 95, pulse: 0 },
+        { id: 'overlay', type: 'overlay', label: 'Browser Overlay', subtitle: 'injected', x: 0.88, y: 0.3, r: 85, pulse: 0 },
+        { id: 'devserver', type: 'devserver', label: 'Your Dev Server', subtitle: 'proxied', x: 0.5, y: 0.82, r: 95, pulse: 0 }
+      ];
+
+      const edges = [
+        { from: 'plugin', to: 'conductor', label: 'POST /api/*', animated: true },
+        { from: 'conductor', to: 'viewer', label: 'SSE /stream', animated: true },
+        { from: 'viewer', to: 'overlay', label: 'injects', animated: false },
+        { from: 'viewer', to: 'devserver', label: 'proxies', animated: false },
+        { from: 'overlay', to: 'conductor', label: 'SSE client', animated: true }
+      ];
+
+      function getNode(id) { return nodes.find(n => n.id === id); }
+
+      function vp() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        return { w: rect.width, h: rect.height };
+      }
+
+      function resize() {
+        const v = vp();
+        width = Math.round(v.w * dpr);
+        height = Math.round(v.h * dpr);
+        canvas.width = width;
+        canvas.height = height;
+        canvas.style.width = v.w + 'px';
+        canvas.style.height = v.h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawNode(node, v) {
+        const x = node.x * v.w;
+        const y = node.y * v.h;
+        const c = COLORS[node.type];
+        const isHovered = hoveredNode === node.id;
+        const pulseScale = 1 + Math.sin(animationTime * 0.003 + node.pulse) * 0.03;
+        const r = node.r * pulseScale;
+
+        // Glow
+        if (isHovered || node.pulse > 0) {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r + 20);
+          g.addColorStop(0, isHovered ? c.glow : 'rgba(0,0,0,0)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.beginPath();
+          ctx.arc(x, y, r + 20, 0, Math.PI * 2);
+          ctx.fillStyle = g;
+          ctx.fill();
+        }
+
+        // Outer ring
+        ctx.beginPath();
+        ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+        ctx.strokeStyle = isHovered ? c.base : 'rgba(139,136,150,0.3)';
+        ctx.lineWidth = isHovered ? 2 : 1;
+        ctx.stroke();
+
+        // Main circle
+        const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+        grad.addColorStop(0, c.base);
+        grad.addColorStop(1, c.deep);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Inner highlight
+        ctx.beginPath();
+        ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+        ctx.fill();
+
+        // Label
+        ctx.font = '600 14px "Geist", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(node.label, x, y - 8);
+        ctx.font = '400 11px "Geist Mono", monospace';
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillText(node.subtitle, x, y + 14);
+
+        // Store hit area
+        node._hitX = x;
+        node._hitY = y;
+        node._hitR = r + 3;
+      }
+
+      function drawEdge(edge, v, progress) {
+        const from = getNode(edge.from);
+        const to = getNode(edge.to);
+        if (!from || !to) return;
+
+        const fx = from._hitX, fy = from._hitY;
+        const tx = to._hitX, ty = to._hitY;
+
+        const dx = tx - fx, dy = ty - fy;
+        const dist = Math.hypot(dx, dy);
+        const ux = dx / dist, uy = dy / dist;
+
+        // Start/end at node edges
+        const startR = from._hitR;
+        const endR = to._hitR + 8;
+        const sx = fx + ux * startR;
+        const sy = fy + uy * startR;
+        const ex = tx - ux * endR;
+        const ey = ty - uy * endR;
+
+        // Curved path
+        const mx = (sx + ex) / 2;
+        const my = (sy + ey) / 2;
+        const perpX = -uy * 30;
+        const perpY = ux * 30;
+        const cx = mx + perpX;
+        const cy = my + perpY;
+
+        const isActive = edge.animated && (Math.sin(animationTime * 0.002) > 0.3);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
+        ctx.strokeStyle = isActive ? COLORS.edge.active : COLORS.edge.base;
+        ctx.lineWidth = isActive ? 2.5 : 1.5;
+        ctx.setLineDash(edge.animated ? [8, 6] : [0]);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.setLineDash([0]);
+
+        // Arrow head
+        const arrowSize = 9;
+        const angle = Math.atan2(ey - cy, ex - cx);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - arrowSize * Math.cos(angle - Math.PI / 6), ey - arrowSize * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(ex - arrowSize * Math.cos(angle + Math.PI / 6), ey - arrowSize * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fillStyle = isActive ? COLORS.edge.active : COLORS.edge.base;
+        ctx.fill();
+
+        // Animated particles
+        if (edge.animated && progress !== undefined) {
+          const px = sx + (ex - sx) * progress;
+          const py = sy + (ey - sy) * progress;
+          // Quadratic interpolation
+          const t = progress;
+          const qx = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * cx + t * t * ex;
+          const qy = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey;
+          ctx.beginPath();
+          ctx.arc(qx, qy, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = COLORS[from.type].base;
+          ctx.shadowColor = COLORS[from.type].base;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        // Label
+        if (!edge.animated) {
+          ctx.font = '500 10px "Geist Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(139,136,150,0.7)';
+          const lx = mx + perpX * 0.3;
+          const ly = my + perpY * 0.3;
+          ctx.fillText(edge.label, lx, ly - 10);
+        }
+      }
+
+      function tick(ts) {
+        animationTime = ts;
+        const v = vp();
+
+        ctx.clearRect(0, 0, v.w, v.h);
+
+        // Draw edges first (behind nodes)
+        const progress = (ts % 2000) / 2000;
+        edges.forEach(e => drawEdge(e, v, progress));
+
+        // Draw nodes
+        nodes.forEach(n => drawNode(n, v));
+
+        raf = requestAnimationFrame(tick);
+      }
+
+      // Interaction
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        hoveredNode = null;
+        for (const n of nodes) {
+          if (n._hitX && Math.hypot(x - n._hitX, y - n._hitY) <= n._hitR) {
+            hoveredNode = n.id;
+            break;
+          }
+        }
+        canvas.style.cursor = hoveredNode ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        hoveredNode = null;
+        canvas.style.cursor = 'default';
+      });
+
+      // Legend
+      const legendItems = [
+        { id: 'plugin', label: 'Kilo Plugin (hooks)' },
+        { id: 'conductor', label: 'Conductor (SSE :7778)' },
+        { id: 'viewer', label: 'Viewer Portal (WS :7779)' },
+        { id: 'overlay', label: 'Browser Overlay (injected)' },
+        { id: 'devserver', label: 'Dev Server (proxied)' }
+      ];
+      legend.innerHTML = legendItems.map(item => `
+        <span class="arch-legend-item">
+          <span class="arch-legend-dot ${item.id}"></span>
+          ${item.label}
+        </span>
+      `).join('');
+
+      // Resize
+      let resizeTO;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTO);
+        resizeTO = setTimeout(() => {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          resize();
+        }, 100);
+      });
+
+      // Visibility
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) tick(performance.now());
+      });
+
+      resize();
+      tick(performance.now());
+    })();
+  </script>
+</body>
+</html>
