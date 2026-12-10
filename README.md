@@ -4,6 +4,9 @@
 
 Based on [Liveswarm](https://github.com/liveswarm/liveswarm), adapted for Kilo with a zero-dependency Node 22 conductor, SSE streaming, and a WebSocket-controlled viewer portal.
 
+
+![Kilo Swarm Demo](docs/demo-video/demo.gif)
+
 ---
 
 ## Architecture
