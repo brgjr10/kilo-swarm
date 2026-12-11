@@ -18,11 +18,10 @@ function injector(tag) {
   let buf = Buffer.alloc(0), done = false;
   const inject = (b, flush) => {
     const low = b.toString('latin1').toLowerCase();
-    if (low.includes('__kilo_swarm__') || low.includes('/overlay.js')) return b;
+    if (low.includes('<script>window.__kilo_swarm__={')) return b;
     let i = low.indexOf('</head>');
     if (i < 0) i = low.indexOf('<body');
     if (i < 0 && flush) {
-      if (!/<(!doctype|html|head|body)/.test(low)) return b;
       i = b.length;
     }
     if (i < 0) return null;
