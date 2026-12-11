@@ -17,8 +17,8 @@
     .status.connecting .dot { background: #e9b44c; animation: pulse 1.1s ease-in-out infinite; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.5); } 70%,100% { box-shadow: 0 0 0 7px rgba(61,220,151,0); } }
     .status.replay .dot { background: #a99bff; }
-    main { flex: 1; position: relative; }
-    #viewport { width: 100%; height: 100%; border: none; background: #07060f; }
+    main { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; }
+    #viewport { flex: 1; width: 100%; min-height: 0; border: none; background: #07060f; }
     .toolbar { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; padding: 10px 16px; background: rgba(7,6,15,.78); backdrop-filter: blur(8px); border: 1px solid rgba(232,221,200,.16); border-radius: 999px; z-index: 1000; }
     .toolbar button { background: #e8ddc8; color: #07060f; border: none; border-radius: 999px; padding: 8px 16px; font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background 0.2s; }
     .toolbar button:hover { background: #fff; }
@@ -30,6 +30,7 @@
     .toolbar .ws-status .dot { width: 6px; height: 6px; border-radius: 50%; background: #7b8091; transition: background 0.3s; }
     .toolbar .ws-status.connected .dot { background: #3ddc97; box-shadow: 0 0 0 0 rgba(61,220,151,.5); animation: pulse 2.4s ease-out infinite; }
     .toolbar .ws-status.connecting .dot { background: #e9b44c; animation: pulse 1.1s ease-in-out infinite; }
+    #ctrlToolbar { bottom: 84px; }
     .info { padding: 24px; text-align: center; color: #8a8478; }
     .info h2 { margin: 0 0 8px; font-size: 20px; color: #e8ddc8; }
     .info p { margin: 8px 0; max-width: 600px; margin-left: auto; margin-right: auto; }
@@ -64,6 +65,7 @@
           <input type="text" id="projectInput" placeholder="Project directory (e.g. /home/user/my-site)" style="flex:1; min-width:200px; background:#07060f; color:#e8ddc8; border:1px solid rgba(232,221,200,.3); border-radius:6px; padding:8px 12px; font:12px/1 ui-monospace,monospace;" />
           <button id="btnServe" class="secondary" disabled>Serve</button>
         </div>
+        <button id="btnFollow" class="secondary">Follow files: on</button>
         <button id="btnReconnect" class="secondary">Reconnect</button>
         <button id="btnOpenApp" class="secondary">Open in App</button>
       </div>
@@ -93,7 +95,11 @@
       const wsStatusText = wsStatusEl.querySelector('span:last-child');
 
       let es = null;
-      let overlayInjected = false;
+      let following = true;
+      const btnFollow = document.getElementById('btnFollow');
+      btnFollow.addEventListener('click', () => {
+        if (ctrlWs?.readyState === WebSocket.OPEN) ctrlWs.send(JSON.stringify({ type: 'follow', on: !following }));
+      });
       let ctrlWs = null;
       let pendingServeDir = null;
 
@@ -121,22 +127,6 @@
         } catch (e) {
           return false;
         }
-      }
-
-      function injectOverlay() {
-        if (overlayInjected) return;
-        const doc = viewport.contentDocument || viewport.contentWindow.document;
-        if (!doc || doc.readyState === 'loading') {
-          viewport.addEventListener('load', injectOverlay, { once: true });
-          return;
-        }
-        const win = viewport.contentWindow;
-        win.__KILO_SWARM__ = { conductor: CONDUCTOR };
-        const script = doc.createElement('script');
-        script.src = CONDUCTOR + '/overlay.js';
-        script.defer = true;
-        doc.head.appendChild(script);
-        overlayInjected = true;
       }
 
       function connectCtrl() {
@@ -181,8 +171,11 @@
               viewport.classList.remove('hidden');
               info.classList.add('hidden');
               toolbar.classList.remove('hidden');
-              injectOverlay();
             }
+            break;
+          case 'follow':
+            following = cmd.on;
+            btnFollow.textContent = 'Follow files: ' + (following ? 'on' : 'off');
             break;
           case 'reload':
             viewport.src = viewport.src;
@@ -200,6 +193,7 @@
       }
 
       function connect() {
+        if (es) es.close();
         setStatus('connecting', 'Connecting…');
         es = new EventSource(CONDUCTOR + '/stream');
         es.addEventListener('swarm', (msg) => {
@@ -210,13 +204,12 @@
               viewport.classList.remove('hidden');
               info.classList.add('hidden');
               toolbar.classList.remove('hidden');
-              injectOverlay();
             }
           } catch (e) {}
         });
         es.onerror = () => {
           setStatus('connecting', 'Reconnecting…');
-          setTimeout(connect, 2000);
+          if (es.readyState === EventSource.CLOSED) setTimeout(connect, 2000);
         };
       }
 

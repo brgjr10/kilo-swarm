@@ -7,7 +7,8 @@ set -euo pipefail
 SESSION_ID="${1:-default}"
 TOOL="${2:-unknown}"
 CALL_ID="${3:-}"
-ARGS_JSON="${4:-{}}"
+ARGS_JSON="${4:-}"
+[[ -n "$ARGS_JSON" ]] || ARGS_JSON='{}'
 
 CONDUCTOR_URL="${KILO_SWARM_CONDUCTOR:-http://127.0.0.1:7778}"
 

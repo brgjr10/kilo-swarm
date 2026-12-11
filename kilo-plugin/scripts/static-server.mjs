@@ -24,11 +24,29 @@ const MIME_TYPES = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
+// Permissive CSP for development: allows iframe embedding, inline scripts/styles for overlays
+const CSP_HEADER = [
+  "default-src 'self' * data: blob:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' * data: blob:",
+  "style-src 'self' 'unsafe-inline' * data:",
+  "img-src * data: blob:",
+  "font-src * data:",
+  "connect-src *",
+  "frame-src *",
+  "frame-ancestors *",
+  "object-src 'none'",
+  "base-uri *",
+  "form-action *",
+].join('; ');
+
 async function serveFile(res, filePath) {
   try {
     const content = await readFile(filePath);
     const ext = extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Content-Security-Policy': CSP_HEADER,
+    });
     res.end(content);
   } catch (e) {
     if (e.code === 'ENOENT') {
@@ -54,7 +72,10 @@ export function createStaticServer(projectDir, port) {
         return res.end('Forbidden');
       }
       
-      if (existsSync(filePath)) {
+      if (urlPath === '/index.html' && !existsSync(filePath)) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><head><title>Kilo Swarm</title></head><body style="font-family:system-ui;padding:40px"><h2>No page to show yet</h2><p>This folder has no index.html. Start your dev server, then enter its folder or restart Kilo.</p></body>');
+      } else if (existsSync(filePath)) {
         await serveFile(res, filePath);
       } else {
         res.writeHead(404, { 'Content-Type': 'text/plain' });

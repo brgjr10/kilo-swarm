@@ -44,7 +44,7 @@ function injector(tag) {
 function isNavigation(req) {
   const h = req.headers;
   if (h['hx-request'] || h['x-requested-with'] || h['turbo-frame']) return false;
-  if (h['sec-fetch-dest']) return h['sec-fetch-dest'] === 'document';
+  if (h['sec-fetch-dest']) return ['document', 'iframe'].includes(h['sec-fetch-dest']);
   return /text\/html/i.test(h.accept || '');
 }
 

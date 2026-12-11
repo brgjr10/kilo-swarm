@@ -39,10 +39,11 @@ function sess(id) {
 }
 
 function actorOf(s, p) {
-  const id = p.agent_id || 'main';
+  const g = p.agent || {};
+  const id = p.agent_id || g.id || 'main';
   let a = s.agents.get(id);
   if (!a) {
-    a = { id, type: p.agent_type || 'agent', label: p.label || p.agent_type || id, parent: p.parent || 'main' };
+    a = { id, type: p.agent_type || g.type || 'agent', label: p.label || g.label || p.agent_type || id, parent: p.parent || g.parent || 'main' };
     s.agents.set(id, a);
   }
   a.seen = Date.now();

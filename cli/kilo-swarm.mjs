@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startProxy } from './proxy.mjs';
+import { startFileView } from './fileview.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN = path.resolve(HERE, '..');
@@ -277,6 +278,9 @@ async function viewer(argv) {
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ctrl') { socket.destroy(); return; }
+    // Other web pages must not be able to drive the viewer.
+    const from = req.headers.origin;
+    if (from && from !== `http://127.0.0.1:${viewerPort}` && from !== `http://localhost:${viewerPort}`) { socket.destroy(); return; }
     const key = req.headers['sec-websocket-key'];
     const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     socket.write('HTTP/1.1 101 Switching Protocols\r\n' +
@@ -287,6 +291,8 @@ async function viewer(argv) {
     const clientId = crypto.randomUUID();
     const client = { id: clientId, socket, buffer: Buffer.alloc(0), alive: true };
     wsClients.set(clientId, client);
+    sendToClient(client, { type: 'follow', on: follow });
+    if (lastNav) sendToClient(client, lastNav);
     
     socket.on('close', () => {
       client.alive = false;
@@ -325,8 +331,42 @@ async function viewer(argv) {
   
   const { startStaticServer } = await import(pathToFileURL(path.join(PLUGIN, 'kilo-plugin/scripts/static-server.mjs')).href);
   
+  // Every app is shown through a proxy, which is what injects the overlay.
+  const proxies = new Map();
+  let lastNav = null; // replayed to tabs that connect later
+  let appUrl = null; // the project's own app, shown when file following is off
+  let follow = true;
+  let fileView = null;
+
+  async function openFile(file) {
+    if (!follow) return;
+    fileView ??= startFileView();
+    const url = (await fileView).urlFor(file);
+    if (url && url !== lastNav?.source) await navigateTo(url); // an open file reloads itself
+  }
+
+  async function navigateTo(raw) {
+    const u = new URL(raw);
+    if (!proxies.has(u.origin)) {
+      const p = startProxy({ upstream: u.origin, conductor: CONDUCTOR, onNotice: (m) => out(`note: ${m}`) });
+      p.catch(() => proxies.delete(u.origin));
+      proxies.set(u.origin, p);
+    }
+    const proxy = await proxies.get(u.origin);
+    lastNav = { type: 'navigate', source: raw, url: proxy.url.replace(/\/$/, '') + u.pathname + u.search + u.hash };
+    broadcastCtrl(lastNav);
+  }
+
   async function handleCtrlCmd(cmd, client) {
     switch (cmd.type) {
+      case 'open':
+        if (typeof cmd.file === 'string') await openFile(cmd.file).catch((e) => console.error('[viewer] Cannot show', cmd.file, e.message));
+        break;
+      case 'follow':
+        follow = !!cmd.on;
+        broadcastCtrl({ type: 'follow', on: follow });
+        if (!follow && appUrl) await navigateTo(appUrl).catch(() => {});
+        break;
       case 'navigate':
         if (cmd.dir) {
           let serverInfo = staticServers.get(cmd.dir);
@@ -361,19 +401,22 @@ async function viewer(argv) {
           
           try {
             const { url } = await serverInfo.promise;
-            broadcastCtrl({ type: 'navigate', url });
+            appUrl = url;
+            await navigateTo(url);
           } catch (e) {
             console.error('[viewer] Failed to start static server:', e);
             sendToClient(client, { type: 'error', message: `Failed to start static server: ${e.message}` });
           }
         } else if (cmd.url) {
-          broadcastCtrl({ type: 'navigate', url: cmd.url });
+          appUrl = cmd.url;
+          await navigateTo(cmd.url).catch((e) => console.error('[viewer] Cannot open', cmd.url, e.message));
         }
         break;
       case 'reload':
         broadcastCtrl({ type: 'reload' });
         break;
       case 'close':
+        lastNav = null;
         broadcastCtrl({ type: 'close' });
         break;
       case 'ping':
@@ -416,6 +459,8 @@ async function viewer(argv) {
       }
     }
     staticServers.clear();
+    if (fileView) await fileView.then((f) => f.close()).catch(() => {});
+    for (const p of proxies.values()) await p.then((x) => x.close()).catch(() => {});
     
     for (const client of wsClients.values()) {
       if (client.alive && !client.socket.destroyed) {

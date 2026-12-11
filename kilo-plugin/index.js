@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { realpathSync, existsSync } from 'node:fs';
+import { realpathSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve, dirname } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PLUGIN_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -16,34 +16,34 @@ const VIEWER_WS = 'ws://127.0.0.1:7779/ctrl';
 // Kilo's own top-level agents. Anything else is treated as a subagent.
 const PRIMARY_AGENTS = new Set(['main', 'code', 'plan', 'ask', 'debug', 'architect', 'orchestrator']);
 
-// Project root markers (in priority order)
-const PROJECT_MARKERS = [
-  'package.json',
-  '.git',
-  'pnpm-lock.yaml',
-  'yarn.lock',
-  'bun.lockb',
-  'Cargo.toml',
-  'go.mod',
-  'pyproject.toml',
-  'composer.json',
-  'pom.xml',
-  'build.gradle',
-];
+const EDIT_TOOLS = /^(edit|write|multiedit|patch|apply_patch)$/i;
+const SHELL_TOOLS = /^(bash|shell)$/i;
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__']);
 
-function findProjectRoot(filePath) {
-  let dir = dirname(realpathSync(filePath));
-  while (dir !== '/') {
-    for (const marker of PROJECT_MARKERS) {
-      if (existsSync(resolve(dir, marker))) {
-        return dir;
+function filesOf(args, base) {
+  const named = [args?.filePath, args?.path, args?.file_path].filter(f => typeof f === 'string');
+  const patched = [...String(args?.patchText ?? '').matchAll(/^\*\*\* (?:Add|Update) File: (.+)$/gm)].map(m => m[1].trim());
+  return [...named, ...patched].map(f => resolve(base, f));
+}
+
+// Shell commands do not name the files they write, so look for the newest one changed since `since`.
+function newestSince(root, since) {
+  let best = null, left = 4000;
+  const walk = (dir, depth) => {
+    let entries = [];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (left-- <= 0) return;
+      if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
+      const p = resolve(dir, e.name);
+      if (e.isDirectory()) { if (depth < 6) walk(p, depth + 1); }
+      else if (!e.name.endsWith('.log')) {
+        try { const t = statSync(p).mtimeMs; if (t >= since && (!best || t > best.t)) best = { p, t }; } catch {}
       }
     }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
+  };
+  if (resolve(root) !== homedir() && resolve(root) !== '/') walk(root, 0);
+  return best?.p;
 }
 
 let viewerProcess = null;
@@ -51,7 +51,8 @@ let viewerWs = null;
 let sessionId = 'default';
 let staticServer = null;
 let staticServerUrl = null;
-let currentProjectDir = null;
+let lastEdit = 0;
+const startedAt = new Map();
 
 function log(...args) {
   console.error('[kilo-swarm]', new Date().toISOString(), ...args);
@@ -115,7 +116,7 @@ async function ensureConductor() {
 
 async function openViewer() {
   const viewerScript = resolve(PLUGIN_DIR, '..', 'cli', 'kilo-swarm.mjs');
-  viewerProcess = spawn('node', [viewerScript, 'viewer', '--no-open'], {
+  viewerProcess = spawn('node', [viewerScript, 'viewer', ...(process.env.KILO_SWARM_NO_OPEN ? ['--no-open'] : [])], {
     cwd: PLUGIN_DIR,
     stdio: 'ignore',
   });
@@ -160,6 +161,10 @@ async function showProject(projectDir) {
   }
 }
 
+function openInViewer(file) {
+  if (file && viewerWs?.readyState === WebSocket.OPEN) viewerWs.send(JSON.stringify({ type: 'open', file }));
+}
+
 function post(path, body) {
   return safe(`POST ${path}`, () => fetch(`${CONDUCTOR_URL}${path}`, {
     method: 'POST',
@@ -170,6 +175,8 @@ function post(path, body) {
 }
 
 const mainAgent = { id: 'main', type: 'main', label: 'main' };
+const agentBySession = new Map();
+const actor = (sessionID) => agentBySession.get(sessionID) ?? mainAgent;
 
 export default async function kiloSwarmPlugin({ directory, worktree }) {
   log('Initializing kilo-swarm plugin', { directory, worktree });
@@ -190,34 +197,33 @@ export default async function kiloSwarmPlugin({ directory, worktree }) {
     // (input, output): the arguments are on output before a tool runs.
     async 'tool.execute.before'({ tool, sessionID, callID }, output) {
       const args = output?.args;
-      await hook('pre-tool-use.sh', [sessionID, tool, callID, JSON.stringify(args ?? {})]);
-      await post('/api/event', { kind: 'tool.pre', agent: mainAgent, extra: { tool, callID, args } });
-      // Track project from file operations
-      if (args && (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit')) {
-        const filePath = args.filePath || args.path;
-        if (filePath) {
-          const projectRoot = findProjectRoot(filePath);
-          if (projectRoot && projectRoot !== currentProjectDir) {
-            log('Project changed to:', projectRoot);
-            currentProjectDir = projectRoot;
-            await showProject(projectRoot);
-          }
-        }
-      }
+      await post('/api/event', { kind: 'tool.pre', agent: actor(sessionID), extra: { tool, callID, args } });
+      startedAt.set(callID, Date.now());
     },
 
     // (input, output): the result is on output after a tool runs.
     async 'tool.execute.after'({ tool, sessionID, callID, args }, output) {
-      // Truncated because one oversized command-line argument makes spawn fail.
-      const text = String(output?.output ?? '').slice(0, 20000);
-      await hook('post-tool-use.sh', [sessionID, tool, callID, output?.title, text]);
-      await post('/api/event', { kind: 'tool.post', agent: mainAgent, extra: { tool, callID, args, output } });
+      await safe('follow', async () => {
+        const since = startedAt.get(callID);
+        startedAt.delete(callID);
+        if (EDIT_TOOLS.test(tool)) {
+          lastEdit = Date.now();
+          openInViewer(filesOf(args, directory).at(-1));
+        } else if (SHELL_TOOLS.test(tool) && since) {
+          const file = newestSince(directory, since - 20);
+          if (file) { lastEdit = Date.now(); openInViewer(file); }
+        } else if (tool === 'read' && process.env.KILO_SWARM_FOLLOW !== 'edits' && Date.now() - lastEdit > 5000) {
+          // Edits stay on screen for a moment before a read can replace them.
+          openInViewer(filesOf(args, directory)[0]);
+        }
+      });
+      await post('/api/event', { kind: 'tool.post', agent: actor(sessionID), extra: { tool, callID, args, output } });
     },
 
-    async 'chat.message'({ sessionID, agent, model }) {
+    async 'chat.message'({ sessionID, agent }) {
       if (!agent || PRIMARY_AGENTS.has(agent)) return;
-      await hook('subagent-start.sh', [sessionID, agent, model?.modelID]);
-      await post('/api/agent', { agent_id: agent, agent_type: 'subagent', label: agent, parent: 'main' });
+      agentBySession.set(sessionID, { id: agent, type: 'subagent', label: agent, parent: 'main' });
+      await post('/api/agent', { kind: 'agent.start', agent_id: agent, agent_type: 'subagent', label: agent, parent: 'main' });
     },
 
     async dispose() {

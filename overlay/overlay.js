@@ -71,7 +71,7 @@
     'canvas.trail,svg.teth{position:absolute;left:0;top:0;width:100%;height:100%}',
     '.fxl,.curs{position:absolute;inset:0}',
     '.cur{position:absolute;left:0;top:0;will-change:transform}',
-    '.fx0{position:absolute;left:0;top:0;opacity:0;transform-origin:0 0}',
+    '.fx0{position:absolute;left:0;top:0;opacity:1;transform-origin:0 0}',
     '.drift{position:absolute;left:0;top:0;animation:drift var(--dd,7s) ease-in-out var(--dl,0s) infinite}',
     '@keyframes drift{0%,100%{transform:translate(0,0)}30%{transform:translate(2.4px,-2px)}62%{transform:translate(-1.8px,2.4px)}}',
     '.ptr{position:absolute;left:-1.5px;top:-1.5px;width:22px;height:26px;overflow:visible;transform-origin:2px 2px;',
@@ -143,7 +143,6 @@
     ctx = L.trail.getContext('2d');
     sizeCanvas();
     (doc.documentElement || doc).appendChild(host);
-    try { if (host.showPopover) { host.setAttribute('popover', 'manual'); host.showPopover(); } } catch (e) {}
     win.addEventListener('resize', sizeCanvas, { passive: true });
     doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
     hudRender();
@@ -421,6 +420,7 @@
   function connect() {
     var cfg = win.__KILO_SWARM__ || {};
     var conductor = cfg.conductor || 'http://127.0.0.1:7778';
+    if (es) es.close();
     connState.connecting = true; hudRender();
     es = new EventSource(conductor + '/stream');
     es.addEventListener('swarm', function (m) {
@@ -429,11 +429,12 @@
     });
     es.onerror = function () {
       connState.connecting = false;
-      setTimeout(connect, 2000);
+      if (es && es.readyState === 2) setTimeout(connect, 2000);
     };
   }
   function handleEvent(ev) {
     if (ev.kind === 'hello') {
+      if (ev.agent) ensureAgent(ev.agent, false);
       connState.connected = true; connState.connecting = false; connState.replay = ev.replay || false;
       startClock(); hudRender();
       if (ev.agents) {
@@ -454,11 +455,34 @@
         a.dead = true; a.cur.remove(); S.agents.delete(a.id); S.tomb.set(a.id, Date.now()); hudRender();
         break;
       case 'session.start':
-        S.t0 = Date.now(); epoch++; S.agents.forEach(function (ag) { if (ag.id !== 'main') { ag.dead = true; ag.cur.remove(); } }); S.agents.clear(); hudRender();
+        S.t0 = Date.now(); epoch++;
+        S.agents.forEach(function (ag) { if (ag.id !== 'main') { ag.dead = true; ag.cur.remove(); S.agents.delete(ag.id); } });
+        hudRender();
+        break;
+      case 'tool.pre':
+        a.cur.classList.add('working');
+        showTool(a, String(ev.tool || 'tool'));
+        break;
+      case 'tool.post':
+        a.cur.classList.remove('working');
         break;
       case 'session.end':
         stopClock(); break;
     }
+  }
+
+  // Tool calls have no screen position, so each kind of tool gets its own area.
+  function showTool(a, tool) {
+    var t = tool.toLowerCase(), v = vp();
+    var spot = /edit|write|patch/.test(t) ? [0.68, 0.34] : /read|grep|glob|list|search/.test(t) ? [0.24, 0.3] :
+      /bash|shell|command/.test(t) ? [0.3, 0.68] : /task|agent/.test(t) ? [0.5, 0.22] : [0.64, 0.66];
+    var x = clamp(v.w * spot[0] + (a.idx % 4) * 46 + Math.random() * 40 - 20, 28, v.w - 28);
+    var y = clamp(v.h * spot[1] + (a.idx % 3) * 40 + Math.random() * 40 - 20, 28, v.h - 90);
+    moveTo(a, x, y).then(function () {
+      if (a.dead) return;
+      press(a); ripple(a.x, a.y, a.col);
+      popChip({ col: a.col, name: tool }, { x: a.x + 14, y: a.y, h: 20 }, 1400);
+    });
   }
 
   function reset() {
@@ -474,7 +498,7 @@
     handleEvent(ev);
   }
 
-  doc.addEventListener('visibilitychange', function () { if (!doc.hidden && es) connect(); });
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden && es && es.readyState === 2) connect(); });
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', connect); else connect();
 
